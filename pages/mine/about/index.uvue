@@ -1,36 +1,38 @@
 <template>
-	<scroll-view direction="vertical" class="app-page about-page" :class="isDark ? 'theme-dark' : 'theme-light'">
-		<view class="about-header">
-			<image class="about-logo" src="/static/logo200.png" mode="aspectFit"></image>
-			<text class="about-app-name">若依移动端</text>
-			<text class="about-subtitle">uni-app x 跨端框架 · App 蒸汽模式</text>
-		</view>
+	<view class="app-page about-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<scroll-view direction="vertical" class="about-scroll">
+			<view class="about-header">
+				<image class="about-logo" src="/static/logo200.png" mode="aspectFit"></image>
+				<text class="about-app-name">若依移动端</text>
+				<text class="about-subtitle">uni-app x 跨端框架 · App 蒸汽模式</text>
+			</view>
 
-		<view class="about-card">
-			<view class="about-row about-row-border">
-				<text class="about-label">版本信息</text>
-				<text class="about-value">v{{ version }}</text>
-			</view>
-			<view class="about-row about-row-border">
-				<text class="about-label">官方邮箱</text>
-				<text class="about-value">ruoyi@xx.com</text>
-			</view>
-			<view class="about-row about-row-border">
-				<text class="about-label">服务热线</text>
-				<text class="about-value">400-999-9999</text>
-			</view>
-			<view class="about-row">
-				<text class="about-label">公司网站</text>
-				<view class="about-link-wrap">
-					<uni-link :href="url" target="_self" class="about-link">{{ url }}</uni-link>
+			<view class="about-card">
+				<view class="about-row about-row-border">
+					<text class="about-label">版本信息</text>
+					<text class="about-value">v{{ version }}</text>
+				</view>
+				<view class="about-row about-row-border">
+					<text class="about-label">官方邮箱</text>
+					<text class="about-value">ruoyi@xx.com</text>
+				</view>
+				<view class="about-row about-row-border">
+					<text class="about-label">服务热线</text>
+					<text class="about-value">400-999-9999</text>
+				</view>
+				<view class="about-row">
+					<text class="about-label">公司网站</text>
+					<view class="about-link-wrap">
+						<uni-link :href="url" target="_self" class="about-link">{{ url }}</uni-link>
+					</view>
 				</view>
 			</view>
-		</view>
+		</scroll-view>
 
 		<view class="about-copyright-wrap">
-			<text class="about-copyright">Copyright © 2025 ruoyi.vip All Rights Reserved.</text>
+			<text class="about-copyright">{{ copyrightText }}</text>
 		</view>
-	</scroll-view>
+	</view>
 </template>
 
 <script setup lang="ts">
@@ -39,9 +41,16 @@
 
 	const url = ref(config.appInfo.site_url)
 	const version = ref(config.appInfo.version)
+	const currentYear = new Date().getFullYear()
+	const copyrightText = `Copyright © 2018-${currentYear} ruoyi.vip All Rights Reserved 若依`
 </script>
 
 <style>
+	.about-scroll {
+		flex: 1;
+		width: 100%;
+	}
+
 	.about-header {
 		padding-top: 28px;
 		align-items: center;
@@ -107,8 +116,9 @@
 	}
 
 	.about-copyright-wrap {
-		margin-top: 40px;
-		padding-bottom: 24px;
+		flex-shrink: 0;
+		padding-top: 12px;
+		padding-bottom: 36px;
 		align-items: center;
 	}
 

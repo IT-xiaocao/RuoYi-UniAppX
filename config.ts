@@ -1,3 +1,5 @@
+import manifest from './manifest.json'
+
 export type AgreementItem = {
 	title: string
 	url: string
@@ -22,7 +24,8 @@ const config: AppConfig = {
 	// baseUrl: 'http://localhost:8080',
 	appInfo: {
 		name: 'ruoyi-app',
-		version: '1.2.0',
+		// 版本号直接取 manifest.json 的 versionName，避免多处硬编码不同步
+		version: manifest.versionName,
 		logo: '/static/logo.png',
 		site_url: 'http://ruoyi.vip',
 		agreements: [

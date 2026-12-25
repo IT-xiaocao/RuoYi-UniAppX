@@ -62,7 +62,7 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 | 修改密码 | `pages/mine/pwd/index` | 旧密码、新密码（6–20 位）、确认密码一致性校验 |
 | 应用设置 | `pages/mine/setting/index` | 微信式深色模式/跟随系统开关（全平台支持三档切换）、修改密码、检查更新、清缓存、退出登录 |
 | 常见问题 | `pages/mine/help/index` | 若依问题/其他问题分组与答案文本页跳转 |
-| 关于我们 | `pages/mine/about/index` | 版本、邮箱、热线、官网链接与版权 |
+| 关于我们 | `pages/mine/about/index` | 版本号取自 `manifest.json` 的 `versionName`，版权年份自动取当前年份 |
 | 浏览网页 | `pages/common/webview/index` | `web-view` 加载网页与动态标题 |
 | 浏览文本 | `pages/common/textview/index` | 标题与正文卡片展示 |
 
@@ -97,7 +97,7 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 RuoYi-UniAppX/
 ├── App.uvue                # 应用入口：启动初始化、双击退出、全局样式与主题变量
 ├── main.ts                 # createSSRApp 入口、注册路由拦截器
-├── config.ts               # 后端 baseUrl、版本、Logo 与协议链接
+├── config.ts               # 后端 baseUrl、Logo 与协议链接（版本号引用 manifest.json 的 versionName）
 ├── permission.ts           # uni.addInterceptor 登录态路由守卫
 ├── theme.json              # light / dark 原生导航栏、背景、tabBar 变量
 ├── pages.json              # 路由与 tabBar 配置
