@@ -1,0 +1,124 @@
+<template>
+	<scroll-view direction="vertical" class="app-page info-page" :class="themeClass">
+		<view class="info-card">
+			<view
+				v-for="(item, index) in infoItems"
+				:key="item.label"
+				:class="index === infoItems.length - 1 ? 'info-row info-row-last' : 'info-row'"
+			>
+				<text class="info-label">{{ item.label }}</text>
+				<text class="info-value">{{ item.value }}</text>
+			</view>
+		</view>
+
+		<view class="info-footer">
+			<view class="btn-primary info-edit-btn" @click="goEdit"><text class="btn-primary-text">编辑资料</text></view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { getUserProfile } from '@/api/system/user'
+	import { themeClass } from '@/store/modules/theme'
+	import { PAGE_PATHS } from '@/utils/constant'
+	import { tab } from '@/plugins/tab'
+	import { ensureAuthenticatedPage } from '@/permission'
+
+	type InfoRow = {
+		label: string
+		value: string
+	}
+
+	const profile = ref<Record<string, any>>({})
+	const roleGroup = ref('')
+	const postGroup = ref('')
+
+	const toDisplayText = (value: any): string => {
+		if (value === null || value === undefined) {
+			return ''
+		}
+		return String(value)
+	}
+
+	const infoItems = computed<InfoRow[]>(() => {
+		const user = profile.value
+		return [
+			{ label: '昵称', value: toDisplayText(user.nickName) },
+			{ label: '手机号码', value: toDisplayText(user.phonenumber) },
+			{ label: '邮箱', value: toDisplayText(user.email) },
+			{ label: '岗位', value: postGroup.value },
+			{ label: '角色', value: roleGroup.value },
+			{ label: '创建日期', value: toDisplayText(user.createTime) }
+		]
+	})
+
+	const getUser = () => {
+		getUserProfile().then((response) => {
+			profile.value = (response.data || {}) as Record<string, any>
+			roleGroup.value = response.roleGroup || ''
+			postGroup.value = response.postGroup || ''
+		}).catch(() => {})
+	}
+
+	const goEdit = () => {
+		tab.navigateTo(PAGE_PATHS.EDIT_INFO)
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			getUser()
+		}
+	})
+
+	onPageShow(() => {
+		// 从编辑资料返回时同步刷新
+		if (profile.value.userId !== undefined) {
+			getUser()
+		}
+	})
+</script>
+
+<style>
+	.info-card {
+		margin: 15px;
+		border-radius: 8px;
+		overflow: hidden;
+		background-color: var(--app-surface);
+	}
+
+	.info-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 15px 16px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--app-border);
+	}
+
+	.info-row-last {
+		border-bottom-width: 0px;
+	}
+
+	.info-label {
+		font-size: 14px;
+		flex-shrink: 0;
+		color: var(--app-text);
+	}
+
+	.info-value {
+		flex: 1;
+		margin-left: 20px;
+		font-size: 14px;
+		text-align: right;
+		color: var(--app-text-secondary);
+	}
+
+	.info-footer {
+		margin: 20px 15px;
+	}
+
+	.info-edit-btn {
+		width: 100%;
+	}
+</style>

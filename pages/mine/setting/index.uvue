@@ -1,0 +1,219 @@
+<template>
+	<scroll-view direction="vertical" class="app-page setting-page" :class="themeClass">
+		<view class="setting-theme-card">
+			<view class="setting-theme-header">
+				<text class="setting-theme-title">主题模式</text>
+				<text class="setting-theme-status">当前效果：{{ resolvedThemeText }}</text>
+			</view>
+			<view class="theme-switch-list">
+				<view class="theme-switch-row theme-switch-row-border">
+					<text class="theme-switch-label">深色模式</text>
+					<switch
+						class="theme-switch"
+						:checked="darkSwitchChecked"
+						:disabled="darkSwitchDisabled"
+						color="#3c96f3"
+						@change="onDarkSwitchChange"
+					></switch>
+				</view>
+				<view class="theme-switch-row">
+					<text class="theme-switch-label">跟随系统</text>
+					<switch
+						class="theme-switch"
+						:checked="isFollowSystem"
+						color="#3c96f3"
+						@change="onFollowSystemChange"
+					></switch>
+				</view>
+			</view>
+			<text class="setting-theme-tip">{{ themeTip }}</text>
+		</view>
+
+		<view class="menu-list setting-menu">
+			<view class="menu-cell" @click="handleToPwd">
+				<view class="menu-cell-left">
+					<app-icon name="password" size="18px" color="#3c96f3"></app-icon>
+					<text class="menu-cell-label">修改密码</text>
+				</view>
+				<view class="menu-cell-right">
+					<view class="menu-arrow"></view>
+				</view>
+			</view>
+			<view class="menu-cell" @click="handleToUpgrade">
+				<view class="menu-cell-left">
+					<app-icon name="refresh" size="18px" color="#3c96f3"></app-icon>
+					<text class="menu-cell-label">检查更新</text>
+				</view>
+				<view class="menu-cell-right">
+					<view class="menu-arrow"></view>
+				</view>
+			</view>
+			<view class="menu-cell menu-cell-last" @click="handleCleanTmp">
+				<view class="menu-cell-left">
+					<app-icon name="clean" size="18px" color="#3c96f3"></app-icon>
+					<text class="menu-cell-label">清理缓存</text>
+				</view>
+				<view class="menu-cell-right">
+					<view class="menu-arrow"></view>
+				</view>
+			</view>
+		</view>
+
+		<view class="setting-logout-box">
+			<view class="setting-logout-card" @click="handleLogout">
+				<text class="setting-logout-text">退出登录</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { setThemeMode, themeClass, themeState, isDark } from '@/store/modules/theme'
+	import { logoutAction } from '@/store/modules/user'
+	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
+	import { PAGE_PATHS } from '@/utils/constant'
+	import { ensureAuthenticatedPage } from '@/permission'
+
+	const isFollowSystem = computed<boolean>(() => themeState.mode === 'auto')
+	const darkSwitchChecked = computed<boolean>(() => isDark.value)
+	// 跟随系统开启时锁定深色开关（与微信深色模式交互一致），全平台支持手动切换
+	const darkSwitchDisabled = computed<boolean>(() => isFollowSystem.value)
+
+	const resolvedThemeText = computed(() => themeState.resolvedTheme === 'dark' ? '暗色' : '亮色')
+
+	const themeTip = computed(() => {
+		if (isFollowSystem.value) {
+			return '开启后自动跟随系统外观切换；关闭“跟随系统”后可手动设置深色模式'
+		}
+		return isDark.value
+			? '已开启深色模式，选择结果自动保存，重启后保持'
+			: '已关闭深色模式（当前为亮色），选择结果自动保存，重启后保持'
+	})
+
+	const onFollowSystemChange = (e: UniSwitchChangeEvent) => {
+		const follow = e.detail.value
+		// 关闭“跟随系统”时保持当前亮暗外观，切换为手动模式；开启时恢复跟随系统
+		setThemeMode(follow ? 'auto' : (isDark.value ? 'dark' : 'light'))
+	}
+
+	const onDarkSwitchChange = (e: UniSwitchChangeEvent) => {
+		if (darkSwitchDisabled.value) {
+			return
+		}
+		setThemeMode(e.detail.value ? 'dark' : 'light')
+	}
+
+	const handleToPwd = () => {
+		tab.navigateTo(PAGE_PATHS.PWD)
+	}
+
+	const handleToUpgrade = () => {
+		modal.showToast('模块建设中~')
+	}
+
+	const handleCleanTmp = () => {
+		modal.showToast('模块建设中~')
+	}
+
+	const handleLogout = () => {
+		modal.confirm('确定注销并退出系统吗？').then(() => {
+			modal.loading('正在退出...')
+			logoutAction().finally(() => {
+				modal.closeLoading()
+				uni.reLaunch({
+					url: PAGE_PATHS.LOGIN
+				})
+			})
+		})
+	}
+
+	onLoad(() => {
+		ensureAuthenticatedPage()
+	})
+</script>
+
+<style>
+	.setting-page {
+		padding-top: 2px;
+	}
+
+	.setting-theme-card {
+		margin: 15px 15px 0;
+		padding: 16px 15px 14px;
+		border-radius: 8px;
+		background-color: var(--app-surface);
+	}
+
+	.setting-theme-header {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.setting-theme-title {
+		font-size: 15px;
+		font-weight: bold;
+		color: var(--app-text);
+	}
+
+	.setting-theme-status {
+		font-size: 12px;
+		color: var(--app-primary);
+	}
+
+	.theme-switch-list {
+		margin-top: 10px;
+	}
+
+	.theme-switch-row {
+		height: 52px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.theme-switch-row-border {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--app-border);
+	}
+
+	.theme-switch-label {
+		font-size: 15px;
+		color: var(--app-text);
+	}
+
+	.theme-switch {
+		width: 52px;
+		height: 32px;
+	}
+
+	.setting-theme-tip {
+		margin-top: 10px;
+		font-size: 12px;
+		line-height: 18px;
+		color: var(--app-text-muted);
+	}
+
+	.setting-menu {
+		margin-top: 15px;
+	}
+
+	.setting-logout-box {
+		margin: 20px 15px;
+	}
+
+	.setting-logout-card {
+		border-radius: 8px;
+		padding: 14px 0;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--app-surface);
+	}
+
+	.setting-logout-text {
+		font-size: 15px;
+		color: #dd524d;
+	}
+</style>

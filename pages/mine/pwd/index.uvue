@@ -1,0 +1,186 @@
+<template>
+	<scroll-view direction="vertical" class="app-page pwd-page" :class="themeClass">
+		<view class="pwd-form-card">
+			<uni-forms
+				ref="formRef"
+				v-model="userForm"
+				:rules="rules"
+				label-width="80px"
+				label-position="left"
+				err-show-type="undertext"
+				:border="false"
+			>
+				<uni-forms-item name="oldPassword" label="旧密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+					<uni-easyinput
+						v-model="userForm.oldPassword"
+						type="password"
+						password-icon
+						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
+						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						:maxlength="20"
+						placeholder="请输入旧密码"
+					></uni-easyinput>
+				</uni-forms-item>
+
+				<uni-forms-item name="newPassword" label="新密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+					<uni-easyinput
+						v-model="userForm.newPassword"
+						type="password"
+						password-icon
+						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
+						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						:maxlength="20"
+						placeholder="请输入新密码"
+					></uni-easyinput>
+				</uni-forms-item>
+
+				<uni-forms-item name="confirmPassword" label="确认密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+					<uni-easyinput
+						v-model="userForm.confirmPassword"
+						type="password"
+						password-icon
+						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
+						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						:maxlength="20"
+						placeholder="请确认新密码"
+						@confirm="submit"
+					></uni-easyinput>
+				</uni-forms-item>
+			</uni-forms>
+
+			<view class="btn-primary pwd-submit-btn" @click="submit" :class="submitting ? 'btn-disabled' : ''"><text class="btn-primary-text">提交</text></view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { updateUserPwd } from '@/api/system/user'
+	import { isDark, themeClass } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { ensureAuthenticatedPage } from '@/permission'
+
+	const formRef = ref<any>(null)
+	const submitting = ref(false)
+	const userForm = ref({
+		oldPassword: '',
+		newPassword: '',
+		confirmPassword: ''
+	})
+
+	const rules = {
+		oldPassword: {
+			label: '旧密码',
+			rules: [
+				{ required: true, errorMessage: '旧密码不能为空' }
+			]
+		},
+		newPassword: {
+			label: '新密码',
+			rules: [
+				{ required: true, errorMessage: '新密码不能为空' },
+				{ minLength: 6, maxLength: 20, errorMessage: '长度在 6 到 20 个字符' }
+			]
+		},
+		confirmPassword: {
+			label: '确认密码',
+			rules: [
+				{ required: true, errorMessage: '确认密码不能为空' },
+				{
+					validateFunction: (rule: any, value: any, data: any, callback: any) => {
+						if (value !== data?.newPassword) {
+							if (typeof callback === 'function') {
+								callback('两次输入的密码不一致')
+							}
+							return false
+						}
+						return true
+					},
+					errorMessage: '两次输入的密码不一致'
+				}
+			]
+		}
+	}
+
+	const submit = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			modal.loading('提交中...')
+			updateUserPwd(userForm.value.oldPassword, userForm.value.newPassword).then(() => {
+				modal.closeLoading()
+				modal.msgSuccess('修改成功')
+				userForm.value = {
+					oldPassword: '',
+					newPassword: '',
+					confirmPassword: ''
+				}
+				formRef.value?.clearValidate()
+			}).catch(() => {
+				modal.closeLoading()
+			}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {
+			// 校验失败由 undertext 显示具体原因
+		})
+	}
+
+	onLoad(() => {
+		ensureAuthenticatedPage()
+	})
+
+	onReady(() => {
+		// 含函数的规则在页面就绪后 setRules，兼容微信小程序
+		formRef.value?.setRules(rules)
+	})
+</script>
+
+<style>
+	.pwd-form-card {
+		margin: 15px;
+		padding: 10px 14px 20px;
+		border-radius: 8px;
+		background-color: var(--app-surface);
+	}
+
+	.pwd-submit-btn {
+		width: 100%;
+		margin-top: 20px;
+	}
+
+	/* uni-forms-item / uni-easyinput 内部节点外部样式类（需定义在页面作用域内） */
+	.app-form-label-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.app-form-label-dark {
+		color: #e5e7eb !important;
+		font-size: 14px;
+	}
+
+	.app-form-input-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.app-form-input-dark {
+		color: #f3f4f6 !important;
+		font-size: 14px;
+	}
+
+	.app-form-placeholder-light {
+		color: #909399 !important;
+		font-size: 14px;
+	}
+
+	.app-form-placeholder-dark {
+		color: #8e95a3 !important;
+		font-size: 14px;
+	}
+</style>

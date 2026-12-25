@@ -1,0 +1,127 @@
+<template>
+	<scroll-view direction="vertical" class="app-page help-page" :class="themeClass">
+		<view v-for="group in list" :key="group.title" class="help-group">
+			<view class="help-group-header">
+				<app-icon :name="group.icon" size="16px" color="#3c96f3"></app-icon>
+				<text class="help-group-title">{{ group.title }}</text>
+			</view>
+			<view class="help-card">
+				<view
+					v-for="(child, index) in group.childList"
+					:key="child.title"
+					:class="index !== group.childList.length - 1 ? 'help-question help-question-border' : 'help-question'"
+					@click="handleText(child)"
+				>
+					<text class="help-question-text">{{ child.title }}</text>
+					<view class="menu-arrow"></view>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { tab } from '@/plugins/tab'
+	import { themeClass } from '@/store/modules/theme'
+	import { PAGE_PATHS } from '@/utils/constant'
+
+	type Question = {
+		title: string
+		content: string
+	}
+
+	type QuestionGroup = {
+		icon: string
+		title: string
+		childList: Question[]
+	}
+
+	const list: QuestionGroup[] = [
+		{
+			icon: 'github',
+			title: '若依问题',
+			childList: [
+				{ title: '若依开源吗？', content: '开源' },
+				{ title: '若依可以商用吗？', content: '可以' },
+				{ title: '若依官网地址多少？', content: 'http://ruoyi.vip' },
+				{ title: '若依文档地址多少？', content: 'http://doc.ruoyi.vip' }
+			]
+		},
+		{
+			icon: 'help',
+			title: '其他问题',
+			childList: [
+				{
+					title: '如何退出登录？',
+					content: '请点击[我的] - [应用设置] - [退出登录]即可退出登录'
+				},
+				{
+					title: '如何修改用户头像？',
+					content: '请点击[我的] - 点击头像 - [选择头像] - [提交]即可更换用户头像'
+				},
+				{
+					title: '如何修改登录密码？',
+					content: '请点击[我的] - [应用设置] - [修改密码]即可修改登录密码'
+				},
+				{
+					title: '如何切换深色主题？',
+					content: '请点击[我的] - [应用设置] - [主题模式]，可选择亮色、暗色或跟随系统（Web/小程序端跟随宿主主题）'
+				}
+			]
+		}
+	]
+
+	const handleText = (item: Question) => {
+		const url = `${PAGE_PATHS.TEXTVIEW}?title=${encodeURIComponent(item.title)}&content=${encodeURIComponent(item.content)}`
+		tab.navigateTo(url)
+	}
+</script>
+
+<style>
+	.help-page {
+		padding: 15px 15px 24px;
+	}
+
+	.help-group {
+		margin-bottom: 18px;
+	}
+
+	.help-group-header {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+		margin-left: 2px;
+	}
+
+	.help-group-title {
+		margin-left: 6px;
+		font-size: 15px;
+		font-weight: bold;
+		color: var(--app-text);
+	}
+
+	.help-card {
+		border-radius: 8px;
+		overflow: hidden;
+		background-color: var(--app-surface);
+	}
+
+	.help-question {
+		padding: 14px 16px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.help-question-border {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--app-border);
+	}
+
+	.help-question-text {
+		flex: 1;
+		font-size: 14px;
+		color: var(--app-text-secondary);
+	}
+</style>

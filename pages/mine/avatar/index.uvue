@@ -1,0 +1,522 @@
+<template>
+	<view class="app-page avatar-page" :class="themeClass">
+		<view class="avatar-stage-area">
+			<view
+				class="crop-stage"
+				:style="{ width: `${stageSize}px`, height: `${stageSize}px` }"
+				@touchstart="onTouchStart"
+				@touchmove.stop="onTouchMove"
+				@touchend="onTouchEnd"
+				@touchcancel="onTouchEnd"
+			>
+				<view class="crop-stage-bg"></view>
+				<image
+					v-if="previewPath != ''"
+					:src="previewPath"
+					class="crop-image"
+					:style="imagePreviewStyle"
+					mode="scaleToFill"
+				></image>
+
+				<!-- 四周半透明遮罩，纯 view 绘制，无伪元素 -->
+				<view class="crop-mask crop-mask-top" :style="{ height: `${cropMargin}px` }"></view>
+				<view class="crop-mask crop-mask-bottom" :style="{ height: `${cropMargin}px` }"></view>
+				<view
+					class="crop-mask crop-mask-left"
+					:style="{ top: `${cropMargin}px`, width: `${cropMargin}px`, height: `${cropSize}px` }"
+				></view>
+				<view
+					class="crop-mask crop-mask-right"
+					:style="{ top: `${cropMargin}px`, width: `${cropMargin}px`, height: `${cropSize}px` }"
+				></view>
+
+				<view
+					class="crop-frame"
+					:style="{ left: `${cropMargin}px`, top: `${cropMargin}px`, width: `${cropSize}px`, height: `${cropSize}px` }"
+				>
+					<view class="crop-grid-h crop-grid-h1"></view>
+					<view class="crop-grid-h crop-grid-h2"></view>
+					<view class="crop-grid-v crop-grid-v1"></view>
+					<view class="crop-grid-v crop-grid-v2"></view>
+				</view>
+
+				<view v-if="previewPath == ''" class="crop-empty-tip">
+					<text class="crop-empty-text">请点击下方“选择头像”挑选图片</text>
+				</view>
+			</view>
+			<text class="avatar-operate-tip">拖动调整位置，单指移动或双指缩放，也可使用下方滑块</text>
+		</view>
+
+		<view class="avatar-controls">
+			<view class="zoom-row">
+				<text class="zoom-label">缩放</text>
+				<slider
+					class="zoom-slider"
+					:min="100"
+					:max="300"
+					:step="1"
+					:value="zoomPercent"
+					active-color="#3c96f3"
+					background-color="#d8dde6"
+					@changing="onZoomSlider"
+					@change="onZoomSlider"
+				></slider>
+				<text class="zoom-value">{{ zoomPercent }}%</text>
+			</view>
+
+			<view class="avatar-btn-row">
+				<view class="btn-secondary avatar-select-btn" @click="getImage"><text class="btn-secondary-text">选择头像</text></view>
+				<view class="btn-secondary avatar-reset-btn" @click="resetTransform"><text class="btn-secondary-text">重置</text></view>
+			</view>
+
+			<view class="btn-primary avatar-submit-btn" @click="submitAvatar" :class="submitting ? 'btn-disabled' : ''"><text class="btn-primary-text">提交</text></view>
+		</view>
+
+		<!-- W3C 2D Canvas 导出画布：置于可视区域内透明且禁止点击，避免原生裁剪负坐标缓存问题 -->
+		<canvas
+			id="avatarExportCanvas"
+			type="2d"
+			class="export-canvas"
+			:width="OUTPUT_SIZE"
+			:height="OUTPUT_SIZE"
+		></canvas>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import config from '@/config'
+	import { themeClass } from '@/store/modules/theme'
+	import { uploadAvatarDataUrl } from '@/api/system/user'
+	import { userState, setAvatarAction } from '@/store/modules/user'
+	import { isHttp } from '@/utils/validate'
+import { modal } from '@/plugins/modal'
+import { PAGE_PATHS } from '@/utils/constant'
+import { ensureAuthenticatedPage } from '@/permission'
+
+	const OUTPUT_SIZE = 400
+
+	const windowInfo = uni.getWindowInfo()
+	const windowWidth = windowInfo.windowWidth > 0 ? windowInfo.windowWidth : 375
+	const stageSize = ref(Math.floor(Math.min(windowWidth, 420)))
+	const cropSize = computed(() => Math.max(180, stageSize.value - 64))
+	const cropMargin = computed(() => (stageSize.value - cropSize.value) / 2)
+
+	const previewPath = ref('')
+	const drawSourcePath = ref('')
+	const naturalWidth = ref(0)
+	const naturalHeight = ref(0)
+	const imageReady = ref(false)
+	const zoomPercent = ref(100)
+	const panX = ref(0)
+	const panY = ref(0)
+	const submitting = ref(false)
+
+	// setup 阶段保存页面实例，供异步回调中获取 canvas 上下文
+	const pageProxy = getCurrentInstance()?.proxy
+
+	const baseScale = computed(() => {
+		if (naturalWidth.value <= 0 || naturalHeight.value <= 0) {
+			return 1
+		}
+		return cropSize.value / Math.min(naturalWidth.value, naturalHeight.value)
+	})
+
+	const displayWidth = computed(() => naturalWidth.value * baseScale.value * (zoomPercent.value / 100))
+	const displayHeight = computed(() => naturalHeight.value * baseScale.value * (zoomPercent.value / 100))
+
+	const imagePreviewStyle = computed(() => {
+		const w = displayWidth.value
+		const h = displayHeight.value
+		const left = (stageSize.value - w) / 2 + panX.value
+		const top = (stageSize.value - h) / 2 + panY.value
+		return {
+			width: `${w}px`,
+			height: `${h}px`,
+			left: `${left}px`,
+			top: `${top}px`
+		}
+	})
+
+	const clampPan = () => {
+		const maxX = Math.max(0, (displayWidth.value - cropSize.value) / 2)
+		const maxY = Math.max(0, (displayHeight.value - cropSize.value) / 2)
+		panX.value = Math.min(maxX, Math.max(-maxX, panX.value))
+		panY.value = Math.min(maxY, Math.max(-maxY, panY.value))
+	}
+
+	const resetTransform = () => {
+		zoomPercent.value = 100
+		panX.value = 0
+		panY.value = 0
+	}
+
+	const loadImage = (src: string) => {
+		uni.getImageInfo({
+			src,
+			success: (info) => {
+				previewPath.value = info.path || src
+				drawSourcePath.value = info.path || src
+				naturalWidth.value = info.width
+				naturalHeight.value = info.height
+				resetTransform()
+				imageReady.value = true
+			},
+			fail: () => {
+				imageReady.value = false
+				modal.msgError('图片读取失败，请重新选择')
+			}
+		})
+	}
+
+	const getImage = () => {
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['compressed'],
+			sourceType: ['album', 'camera'],
+			success: (res) => {
+				const path = res.tempFilePaths[0]
+				if (path) {
+					loadImage(path)
+				}
+			},
+			fail: (err) => {
+				// 1101001 为用户主动取消，不提示错误
+				if (err.errCode !== 1101001) {
+					modal.msg('选择图片失败，请重试')
+				}
+			}
+		})
+	}
+
+	let touchMode = ''
+	let startTouchX = 0
+	let startTouchY = 0
+	let startPanX = 0
+	let startPanY = 0
+	let pinchStartDist = 1
+	let pinchStartZoom = 100
+
+	const calcDistance = (x1: number, y1: number, x2: number, y2: number): number => {
+		const dx = x1 - x2
+		const dy = y1 - y2
+		return Math.sqrt(dx * dx + dy * dy)
+	}
+
+	const onTouchStart = (e: TouchEvent) => {
+		if (!imageReady.value) {
+			return
+		}
+		if (e.touches.length >= 2) {
+			touchMode = 'pinch'
+			pinchStartDist = Math.max(1, calcDistance(e.touches[0].clientX, e.touches[0].clientY, e.touches[1].clientX, e.touches[1].clientY))
+			pinchStartZoom = zoomPercent.value
+		} else if (e.touches.length === 1) {
+			touchMode = 'drag'
+			startTouchX = e.touches[0].clientX
+			startTouchY = e.touches[0].clientY
+			startPanX = panX.value
+			startPanY = panY.value
+		}
+	}
+
+	const onTouchMove = (e: TouchEvent) => {
+		if (!imageReady.value) {
+			return
+		}
+		if (e.touches.length >= 2) {
+			const dist = calcDistance(e.touches[0].clientX, e.touches[0].clientY, e.touches[1].clientX, e.touches[1].clientY)
+			touchMode = 'pinch'
+			zoomPercent.value = Math.round(Math.min(300, Math.max(100, pinchStartZoom * (dist / pinchStartDist))))
+			clampPan()
+		} else if (e.touches.length === 1 && touchMode === 'drag') {
+			panX.value = startPanX + (e.touches[0].clientX - startTouchX)
+			panY.value = startPanY + (e.touches[0].clientY - startTouchY)
+			clampPan()
+		}
+	}
+
+	const onTouchEnd = () => {
+		touchMode = ''
+	}
+
+	const onZoomSlider = (e: any) => {
+		zoomPercent.value = Number(e.detail.value)
+		clampPan()
+	}
+
+	const exportCroppedDataUrl = (): Promise<string> => {
+		return new Promise<string>((resolve, reject) => {
+			const options: any = {
+				id: 'avatarExportCanvas',
+				success: (context: any) => {
+					try {
+						const ctx = context.getContext('2d')
+						if (!ctx) {
+							reject(new Error('无法获取 2D 绘图上下文'))
+							return
+						}
+						const img = context.createImage()
+						img.onload = () => {
+							try {
+								// 将屏幕裁剪框映射回原图像素坐标，按 1:1 输出 400x400 JPEG
+								const w = displayWidth.value
+								const h = displayHeight.value
+								const imgLeft = (stageSize.value - w) / 2 + panX.value
+								const imgTop = (stageSize.value - h) / 2 + panY.value
+								const scaleX = naturalWidth.value / w
+								const scaleY = naturalHeight.value / h
+
+								let sw = cropSize.value * scaleX
+								let sh = cropSize.value * scaleY
+								let sx = (cropMargin.value - imgLeft) * scaleX
+								let sy = (cropMargin.value - imgTop) * scaleY
+
+								sx = Math.max(0, Math.min(naturalWidth.value - sw, sx))
+								sy = Math.max(0, Math.min(naturalHeight.value - sh, sy))
+								sw = Math.min(sw, naturalWidth.value)
+								sh = Math.min(sh, naturalHeight.value)
+
+								ctx.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+								ctx.drawImage(img, sx, sy, sw, sh, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+								const dataUrl: string = context.toDataURL('image/jpeg', 0.85)
+								resolve(dataUrl)
+							} catch (err) {
+								reject(err)
+							}
+						}
+						img.src = drawSourcePath.value
+					} catch (err) {
+						reject(err)
+					}
+				},
+				fail: (err: any) => {
+					reject(err)
+				}
+			}
+			if (pageProxy != null) {
+				options.component = pageProxy
+			}
+			uni.createCanvasContextAsync(options)
+		})
+	}
+
+	const submitAvatar = () => {
+		if (submitting.value) {
+			return
+		}
+		if (!imageReady.value || drawSourcePath.value === '') {
+			modal.msgError('请先选择头像')
+			return
+		}
+		submitting.value = true
+		modal.loading('图片生成中...')
+		exportCroppedDataUrl().then((dataUrl) => {
+			modal.loading('头像上传中...')
+			return uploadAvatarDataUrl(dataUrl)
+		}).then((response) => {
+			modal.closeLoading()
+			submitting.value = false
+			const imgUrl = response.imgUrl || ''
+			const fullAvatar = imgUrl !== '' && !isHttp(imgUrl) ? `${config.baseUrl}${imgUrl}` : imgUrl
+			if (fullAvatar !== '') {
+				setAvatarAction(fullAvatar)
+			}
+			// 先返回目标页再提示，避免 toast 随当前页卸载而残留计时器
+			uni.navigateBack({
+				success: () => {
+					modal.msgSuccess('修改成功')
+				},
+				fail: () => {
+					uni.reLaunch({
+						url: PAGE_PATHS.MINE,
+						success: () => {
+							modal.msgSuccess('修改成功')
+						}
+					})
+				}
+			})
+		}).catch(() => {
+			modal.closeLoading()
+			submitting.value = false
+		})
+	}
+
+	onLoad(() => {
+		if (!ensureAuthenticatedPage()) {
+			return
+		}
+		if (userState.avatar !== '') {
+			loadImage(userState.avatar)
+		}
+	})
+</script>
+
+<style>
+	.avatar-page {
+		justify-content: space-between;
+		padding-bottom: 28px;
+	}
+
+	.avatar-stage-area {
+		align-items: center;
+		margin-top: 16px;
+	}
+
+	.crop-stage {
+		position: relative;
+		overflow: hidden;
+	}
+
+	.crop-stage-bg {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		background-color: #181818;
+	}
+
+	.crop-image {
+		position: absolute;
+	}
+
+	.crop-mask {
+		position: absolute;
+		background-color: rgba(0, 0, 0, 0.52);
+	}
+
+	.crop-mask-top {
+		left: 0;
+		top: 0;
+	}
+
+	.crop-mask-bottom {
+		left: 0;
+		bottom: 0;
+	}
+
+	.crop-mask-left {
+		left: 0;
+	}
+
+	.crop-mask-right {
+		right: 0;
+	}
+
+	.crop-frame {
+		position: absolute;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #ffffff;
+	}
+
+	.crop-grid-h {
+		position: absolute;
+		left: 0;
+		width: 100%;
+		height: 1px;
+		background-color: rgba(255, 255, 255, 0.35);
+	}
+
+	.crop-grid-h1 {
+		top: 33.33%;
+	}
+
+	.crop-grid-h2 {
+		top: 66.66%;
+	}
+
+	.crop-grid-v {
+		position: absolute;
+		top: 0;
+		width: 1px;
+		height: 100%;
+		background-color: rgba(255, 255, 255, 0.35);
+	}
+
+	.crop-grid-v1 {
+		left: 33.33%;
+	}
+
+	.crop-grid-v2 {
+		left: 66.66%;
+	}
+
+	.crop-empty-tip {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.crop-empty-text {
+		color: #cccccc;
+		font-size: 13px;
+	}
+
+	.avatar-operate-tip {
+		margin-top: 10px;
+		font-size: 12px;
+		color: var(--app-text-muted);
+	}
+
+	.avatar-controls {
+		margin-top: 12px;
+		padding: 0 18px;
+	}
+
+	.zoom-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 14px;
+	}
+
+	.zoom-label {
+		font-size: 13px;
+		width: 34px;
+		color: var(--app-text-secondary);
+	}
+
+	.zoom-slider {
+		flex: 1;
+		margin: 0 8px;
+	}
+
+	.zoom-value {
+		font-size: 13px;
+		width: 44px;
+		text-align: right;
+		color: var(--app-text-secondary);
+	}
+
+	.avatar-btn-row {
+		flex-direction: row;
+		margin-bottom: 14px;
+	}
+
+	.avatar-select-btn {
+		flex: 1;
+	}
+
+	.avatar-reset-btn {
+		width: 90px;
+		margin-left: 12px;
+	}
+
+	.avatar-submit-btn {
+		width: 100%;
+	}
+
+	.export-canvas {
+		position: fixed;
+		left: 0;
+		bottom: 0;
+		width: 400px;
+		height: 400px;
+		opacity: 0;
+		pointer-events: none;
+	}
+</style>

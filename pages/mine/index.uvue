@@ -1,0 +1,260 @@
+<template>
+	<scroll-view direction="vertical" class="app-page mine-page" :class="themeClass">
+		<view class="mine-header">
+			<view class="mine-header-left">
+				<view class="mine-avatar-box" @click="handleAvatarClick">
+					<image v-if="avatar != ''" :src="avatar" class="mine-avatar" mode="aspectFill"></image>
+					<view v-else class="mine-avatar mine-avatar-default">
+						<app-icon name="people" size="36px" color="#ffffff"></app-icon>
+					</view>
+				</view>
+				<view class="mine-user-box">
+					<text v-if="name == ''" class="mine-login-tip" @click="handleToLogin">点击登录</text>
+					<view v-else class="mine-name-wrap" @click="handleToInfo">
+						<text class="mine-username">用户名：{{ name }}</text>
+					</view>
+				</view>
+			</view>
+			<view class="mine-header-right" @click="handleToInfo">
+				<text class="mine-info-link">个人信息</text>
+				<view class="mine-light-arrow"></view>
+			</view>
+		</view>
+
+		<view class="mine-body">
+			<view class="mine-actions-card">
+				<view
+					v-for="item in actions"
+					:key="item.label"
+					class="mine-action-item"
+					@click="handleAction(item.key)"
+				>
+					<app-icon :name="item.icon" size="26px" :color="item.color"></app-icon>
+					<text class="mine-action-text">{{ item.label }}</text>
+				</view>
+			</view>
+
+			<view class="mine-menu-card">
+				<view
+					v-for="(item, index) in menus"
+					:key="item.label"
+					:class="index === menus.length - 1 ? 'menu-cell menu-cell-last' : 'menu-cell'"
+					@click="handleMenu(item.key)"
+				>
+					<view class="menu-cell-left">
+						<app-icon :name="item.icon" size="18px" color="#007AFF"></app-icon>
+						<text class="menu-cell-label">{{ item.label }}</text>
+					</view>
+					<view class="menu-cell-right">
+						<view class="menu-arrow"></view>
+					</view>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { userState, getInfoAction } from '@/store/modules/user'
+	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { getToken } from '@/utils/auth'
+	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
+	import { PAGE_PATHS } from '@/utils/constant'
+	import { ensureAuthenticatedPage } from '@/permission'
+
+	type ActionItem = {
+		key: string
+		label: string
+		icon: string
+		color: string
+	}
+
+	type MenuItem = {
+		key: string
+		label: string
+		icon: string
+	}
+
+	const name = computed(() => userState.name)
+	const avatar = computed(() => userState.avatar)
+
+	const actions: ActionItem[] = [
+		{ key: 'group', label: '交流群', icon: 'friendfill', color: '#eb2f96' },
+		{ key: 'service', label: '在线客服', icon: 'service', color: '#3c96f3' },
+		{ key: 'community', label: '反馈社区', icon: 'community', color: '#6f42c1' },
+		{ key: 'like', label: '点赞我们', icon: 'dianzan', color: '#28a745' }
+	]
+
+	const menus: MenuItem[] = [
+		{ key: 'edit', label: '编辑资料', icon: 'user' },
+		{ key: 'help', label: '常见问题', icon: 'help' },
+		{ key: 'about', label: '关于我们', icon: 'aixin' },
+		{ key: 'setting', label: '应用设置', icon: 'setting' }
+	]
+
+	const handleToInfo = () => {
+		if (!getToken()) {
+			handleToLogin()
+			return
+		}
+		tab.navigateTo(PAGE_PATHS.USER_INFO)
+	}
+
+	const handleToLogin = () => {
+		tab.reLaunch(PAGE_PATHS.LOGIN)
+	}
+
+	const handleAvatarClick = () => {
+		if (avatar.value !== '') {
+			tab.navigateTo(PAGE_PATHS.AVATAR)
+		} else if (getToken()) {
+			tab.navigateTo(PAGE_PATHS.AVATAR)
+		} else {
+			handleToLogin()
+		}
+	}
+
+	const handleAction = (key: string) => {
+		if (key === 'group') {
+			modal.showToast('QQ群：①133713780(满)、②146013835(满)、③189091635')
+		} else {
+			modal.showToast('模块建设中~')
+		}
+	}
+
+	const handleMenu = (key: string) => {
+		if (key === 'edit') {
+			tab.navigateTo(PAGE_PATHS.EDIT_INFO)
+		} else if (key === 'help') {
+			tab.navigateTo(PAGE_PATHS.HELP)
+		} else if (key === 'about') {
+			tab.navigateTo(PAGE_PATHS.ABOUT)
+		} else if (key === 'setting') {
+			tab.navigateTo(PAGE_PATHS.SETTING)
+		}
+	}
+
+	onLoad(() => {
+		if (!ensureAuthenticatedPage()) {
+			return
+		}
+		if (userState.name === '') {
+			getInfoAction().catch(() => {})
+		}
+	})
+
+	// #ifndef APP
+	onPageShow(() => {
+		syncChromeTheme()
+	})
+	// #endif
+</script>
+
+<style>
+	.mine-header {
+		background-color: var(--app-primary);
+		padding: 22px 18px 58px 18px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.mine-header-left {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.mine-avatar-box {
+		width: 64px;
+		height: 64px;
+		border-radius: 32px;
+		border-width: 2px;
+		border-style: solid;
+		border-color: #eaeaea;
+		overflow: hidden;
+	}
+
+	.mine-avatar {
+		width: 60px;
+		height: 60px;
+		border-radius: 30px;
+	}
+
+	.mine-avatar-default {
+		background-color: rgba(255, 255, 255, 0.28);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mine-user-box {
+		flex: 1;
+		margin-left: 14px;
+	}
+
+	.mine-login-tip {
+		font-size: 18px;
+		color: #ffffff;
+	}
+
+	.mine-username {
+		font-size: 17px;
+		line-height: 26px;
+		color: #ffffff;
+	}
+
+	.mine-header-right {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.mine-info-link {
+		font-size: 13px;
+		color: #ffffff;
+	}
+
+	.mine-light-arrow {
+		width: 7px;
+		height: 7px;
+		border-top-width: 2px;
+		border-top-style: solid;
+		border-top-color: #ffffff;
+		border-right-width: 2px;
+		border-right-style: solid;
+		border-right-color: #ffffff;
+		transform: rotate(45deg);
+		margin-left: 8px;
+	}
+
+	.mine-body {
+		margin-top: -36px;
+		padding: 0 15px 20px;
+	}
+
+	.mine-actions-card {
+		border-radius: 8px;
+		flex-direction: row;
+		padding: 20px 0;
+		background-color: var(--app-surface);
+	}
+
+	.mine-action-item {
+		width: 25%;
+		align-items: center;
+	}
+
+	.mine-action-text {
+		margin-top: 8px;
+		font-size: 13px;
+		text-align: center;
+		color: var(--app-text);
+	}
+
+	.mine-menu-card {
+		margin-top: 15px;
+		border-radius: 8px;
+		overflow: hidden;
+		background-color: var(--app-surface);
+	}
+</style>
