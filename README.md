@@ -72,7 +72,7 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 
 | 旧组件/用法 | 本项目实现 | 关键差异 |
 | --- | --- | --- |
-| `uni-easyinput` | `<uni-easyinput>`（包 `uni-easyinput-x`） | `#left` 插槽替代 `prefix-icon`；`v-model.trim` 替代 `trim`；`clearable`、`password-icon` 需显式开启；本地版用 `input-class` |
+| `uni-easyinput` | `<uni-easyinput>`（包 `uni-easyinput-x`） | `#left` 插槽替代 `prefix-icon`；去掉旧版 `trim` 属性，统一用普通 `v-model` 绑定（默认不裁剪首尾空格）；`clearable`、`password-icon` 需显式开启；本地版用 `input-class` |
 | `uni-forms` | `<uni-forms v-model="...">` + `<uni-forms-item>` | `v-model` 绑 `ref` 对象；`validate()` 失败需 `.catch`；含函数的规则在 `onReady` 调 `setRules`；`pattern` 写字符串 |
 | `uni-data-checkbox` | `<uni-data-checkbox>` | 性别选择使用，值用字符串 `'0'`/`'1'` 与后端一致 |
 | `uni-icons` | `<uni-icons type="...">` 或本地 `<app-icon>` | 移除 `size`/`color` 属性（改用样式设置），图标名限 `IconsType`；自定义字形用 `app-icon` 读字体 Unicode |

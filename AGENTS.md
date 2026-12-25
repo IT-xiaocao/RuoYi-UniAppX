@@ -91,7 +91,7 @@
 
 ## uni-ui-x 已核实用法要点（以本地安装源码为准）
 
-- **`uni-easyinput`**（包 `uni-easyinput-x`）：`prefix-icon` 已删除，用 `<template #left>` 插槽；去掉 `trim` 属性改用 `v-model.trim`；`clearable`、`password-icon` 需要显式传；`input-class` 作用于 `<input>` 容器、`placeholder-class` 作用于 `.uni-input-placeholder`、根背景用 `class`/`:class`（不要依赖本地未实现的 `value-class`）。
+- **`uni-easyinput`**（包 `uni-easyinput-x`）：`prefix-icon` 已删除，用 `<template #left>` 插槽（注意该写法在 HBuilderX 5.39 下可能被 IDE 误报“组件template不支持属性”，属已知 IDE 误报可忽略）；去掉旧版 `trim` 属性，统一使用普通 `v-model` 绑定（本地 `uni-easyinput` 默认不裁剪输入内容，不要使用 `v-model.trim` 以免输入过程中吞掉首尾空格；如需去空格在提交逻辑中按需处理）；`clearable`、`password-icon` 需要显式传；`input-class` 作用于 `<input>` 容器、`placeholder-class` 作用于 `.uni-input-placeholder`、根背景用 `class`/`:class`（不要依赖本地未实现的 `value-class`）。
 - **`uni-forms` / `uni-forms-item`**：`v-model` 绑定 `ref({...})` 对象；`validate()` 成功 resolve、失败 reject（必须 `.catch`）；`pattern` 用字符串兼容小程序；含 `validateFunction` 的规则放 `onReady` 里 `formRef.value?.setRules(rules)`；`err-show-type` 用 `undertext` 或 `toast`。
 - **`uni-data-checkbox`**：性别值用字符串 `'0'`/`'1'` 与后端一致；单选值类型须与 `localdata` 的 `value` 类型一致（设置页主题选择按微信“深色模式”交互用内置 `<switch>` 的“深色模式 + 跟随系统”双开关实现，不要改回分段按钮）。
 - **`uni-icons`**：只有 `type` 属性（移除 `size`/`color`），用 class 或 `:style` 设字号颜色；`type` 受限于本地 `IconsType` 集合（如 `person-filled`、`gear` 等）。自定义 iconfont 字形统一用本地 `<app-icon name="user" size="18px" color="#...">`（读取 `iconfont.ttf` Unicode，无伪元素）。
