@@ -1,5 +1,5 @@
 <template>
-	<view class="app-page index-page" :class="themeClass">
+	<view class="app-page index-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="index-hero">
 			<image class="index-logo" src="/static/logo.png" mode="aspectFit"></image>
 			<text class="index-hello">Hello RuoYi</text>
@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 	import { userState } from '@/store/modules/user'
-	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { isDark, syncChromeTheme } from '@/store/modules/theme'
 	import { ensureAuthenticatedPage } from '@/permission'
 	import { PAGE_PATHS } from '@/utils/constant'
 

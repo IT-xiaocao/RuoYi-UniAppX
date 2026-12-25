@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page login-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page login-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="login-logo-row">
 			<image :src="globalConfig.appInfo.logo" class="login-logo" mode="aspectFit"></image>
 			<text class="login-title">若依移动端登录</text>
@@ -8,9 +8,9 @@
 		<view class="login-form">
 			<uni-easyinput
 				v-model.trim="loginForm.username"
-				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:class="isDark ? 'login-input app-pill-input-dark login-input-value-dark' : 'login-input app-pill-input-light login-input-value-light'"
 				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
-				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				placeholder-class="login-placeholder"
 				:maxlength="30"
 				clearable
 				placeholder="请输入账号"
@@ -27,9 +27,9 @@
 				v-model="loginForm.password"
 				type="password"
 				password-icon
-				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:class="isDark ? 'login-input app-pill-input-dark login-input-value-dark' : 'login-input app-pill-input-light login-input-value-light'"
 				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
-				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				placeholder-class="login-placeholder"
 				:maxlength="20"
 				placeholder="请输入密码"
 				@confirm="handleLogin"
@@ -45,9 +45,9 @@
 				v-if="captchaEnabled"
 				v-model="loginForm.code"
 				type="number"
-				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:class="isDark ? 'login-input app-pill-input-dark login-input-value-dark' : 'login-input app-pill-input-light login-input-value-light'"
 				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
-				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				placeholder-class="login-placeholder"
 				:maxlength="4"
 				placeholder="请输入验证码"
 				@confirm="handleLogin"
@@ -83,7 +83,7 @@
 
 <script setup lang="ts">
 	import config from '@/config'
-	import { isDark, themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { getCodeImg } from '@/api/login'
 	import { getToken } from '@/utils/auth'
 	import { loginAction, getInfoAction } from '@/store/modules/user'
@@ -282,7 +282,7 @@
 	}
 
 
-	/* uni-easyinput 内部输入文字与占位文字外部样式类（需定义在页面作用域内） */
+	/* uni-easyinput 内部文字外部样式类：input-value 随 isDark 在模板 :input-class 与 :class 同步声明以兼容 IDE 静态索引；placeholder 使用固定灰度单色静态传入 */
 	.login-input-value-light {
 		color: #303133 !important;
 		font-size: 14px;
@@ -293,13 +293,9 @@
 		font-size: 14px;
 	}
 
-	.login-placeholder-light {
-		color: #909399 !important;
-		font-size: 14px;
-	}
 
-	.login-placeholder-dark {
-		color: #8e95a3 !important;
+	.login-placeholder {
+		color: #909399 !important;
 		font-size: 14px;
 	}
 </style>

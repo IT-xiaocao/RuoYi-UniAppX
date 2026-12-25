@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page setting-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page setting-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="setting-theme-card">
 			<view class="setting-theme-header">
 				<text class="setting-theme-title">主题模式</text>
@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-	import { setThemeMode, themeClass, themeState, isDark } from '@/store/modules/theme'
+	import { setThemeMode, themeState, isDark } from '@/store/modules/theme'
 	import { logoutAction } from '@/store/modules/user'
 	import { modal } from '@/plugins/modal'
 	import { tab } from '@/plugins/tab'

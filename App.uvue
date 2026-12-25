@@ -15,7 +15,7 @@ let firstBackTime = 0
 // #endif
 
 onLaunch(() => {
-	// 启动时恢复原生主题偏好：theme.json 联动原生导航栏/tabBar，themeState 同步驱动页面 themeClass
+	// 启动时恢复原生主题偏好：theme.json 联动原生导航栏/tabBar，themeState 同步驱动页面亮暗 class 与配色
 	initTheme()
 	// 本地有 token 时静默同步用户资料，保证冷启动直接进首页也能显示昵称与头像
 	if (getToken() !== '') {
@@ -45,7 +45,7 @@ onLastPageBackPress(() => {
 <style>
 /*
  * 全局主题变量（仅在 App.uvue 定义一次，不使用媒体查询）
- * 各页面根节点绑定 :class="themeClass"（theme-light / theme-dark），页面内样式直接通过 var 函数引用
+ * 各页面根节点绑定 :class="isDark ? 'theme-dark' : 'theme-light'"（theme-light / theme-dark），页面内样式直接通过 var 函数引用
  */
 .theme-light {
 	--app-bg: #f5f6f7;
@@ -75,65 +75,6 @@ onLastPageBackPress(() => {
 	flex: 1;
 	width: 100%;
 	background-color: var(--app-bg);
-}
-
-.app-row {
-	flex-direction: row;
-}
-
-.app-column {
-	flex-direction: column;
-}
-
-.app-align-center {
-	align-items: center;
-}
-
-.app-justify-center {
-	justify-content: center;
-}
-
-.app-justify-between {
-	justify-content: space-between;
-}
-
-.app-flex-1 {
-	flex: 1;
-}
-
-.text-center {
-	text-align: center;
-}
-
-.app-card {
-	background-color: var(--app-surface);
-	border-radius: 8px;
-}
-
-.app-text {
-	font-size: 14px;
-	color: var(--app-text);
-}
-
-.app-text-secondary {
-	font-size: 14px;
-	color: var(--app-text-secondary);
-}
-
-.app-text-muted {
-	font-size: 12px;
-	color: var(--app-text-muted);
-}
-
-.app-text-primary {
-	font-size: 14px;
-	color: var(--app-primary);
-}
-
-.app-title {
-	font-size: 18px;
-	font-weight: bold;
-	color: var(--app-text);
 }
 
 /* 通用列表菜单（无伪元素、无关系选择器） */
@@ -173,11 +114,6 @@ onLastPageBackPress(() => {
 	font-size: 14px;
 	color: var(--app-text);
 	margin-left: 8px;
-}
-
-.menu-cell-value {
-	font-size: 14px;
-	color: var(--app-text-muted);
 }
 
 .menu-arrow {

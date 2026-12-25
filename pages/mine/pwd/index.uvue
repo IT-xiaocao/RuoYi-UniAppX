@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page pwd-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page pwd-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="pwd-form-card">
 			<uni-forms
 				ref="formRef"
@@ -10,40 +10,40 @@
 				err-show-type="undertext"
 				:border="false"
 			>
-				<uni-forms-item name="oldPassword" label="旧密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="oldPassword" label="旧密码" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.oldPassword"
 						type="password"
 						password-icon
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="20"
 						placeholder="请输入旧密码"
 					></uni-easyinput>
 				</uni-forms-item>
 
-				<uni-forms-item name="newPassword" label="新密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="newPassword" label="新密码" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.newPassword"
 						type="password"
 						password-icon
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="20"
 						placeholder="请输入新密码"
 					></uni-easyinput>
 				</uni-forms-item>
 
-				<uni-forms-item name="confirmPassword" label="确认密码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="confirmPassword" label="确认密码" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.confirmPassword"
 						type="password"
 						password-icon
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="20"
 						placeholder="请确认新密码"
 						@confirm="submit"
@@ -58,7 +58,7 @@
 
 <script setup lang="ts">
 	import { updateUserPwd } from '@/api/system/user'
-	import { isDark, themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { modal } from '@/plugins/modal'
 	import { ensureAuthenticatedPage } from '@/permission'
 
@@ -153,7 +153,7 @@
 		margin-top: 20px;
 	}
 
-	/* uni-forms-item / uni-easyinput 内部节点外部样式类（需定义在页面作用域内） */
+	/* uni-forms-item / uni-easyinput 内部节点外部样式类（定义在页面作用域内；动态外部类名同步写入组件 :class 以兼容 IDE 静态索引，占位符用固定灰度静态传入） */
 	.app-form-label-light {
 		color: #303133 !important;
 		font-size: 14px;
@@ -174,13 +174,9 @@
 		font-size: 14px;
 	}
 
-	.app-form-placeholder-light {
-		color: #909399 !important;
-		font-size: 14px;
-	}
 
-	.app-form-placeholder-dark {
-		color: #8e95a3 !important;
+	.app-form-placeholder {
+		color: #909399 !important;
 		font-size: 14px;
 	}
 </style>

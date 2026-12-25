@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page register-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page register-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="register-logo-row">
 			<image :src="globalConfig.appInfo.logo" class="register-logo" mode="aspectFit"></image>
 			<text class="register-title">若依移动端注册</text>
@@ -8,9 +8,9 @@
 		<view class="register-form">
 			<uni-easyinput
 				v-model.trim="registerForm.username"
-				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:class="isDark ? 'register-input app-pill-input-dark register-input-value-dark' : 'register-input app-pill-input-light register-input-value-light'"
 				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
-				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				placeholder-class="register-placeholder"
 				:maxlength="30"
 				clearable
 				placeholder="请输入账号"
@@ -26,9 +26,9 @@
 				v-model="registerForm.password"
 				type="password"
 				password-icon
-				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:class="isDark ? 'register-input app-pill-input-dark register-input-value-dark' : 'register-input app-pill-input-light register-input-value-light'"
 				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
-				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				placeholder-class="register-placeholder"
 				:maxlength="20"
 				placeholder="请输入密码"
 			>
@@ -43,9 +43,9 @@
 				v-model="registerForm.confirmPassword"
 				type="password"
 				password-icon
-				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:class="isDark ? 'register-input app-pill-input-dark register-input-value-dark' : 'register-input app-pill-input-light register-input-value-light'"
 				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
-				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				placeholder-class="register-placeholder"
 				:maxlength="20"
 				placeholder="请输入重复密码"
 			>
@@ -60,9 +60,9 @@
 				v-if="captchaEnabled"
 				v-model="registerForm.code"
 				type="number"
-				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:class="isDark ? 'register-input app-pill-input-dark register-input-value-dark' : 'register-input app-pill-input-light register-input-value-light'"
 				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
-				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				placeholder-class="register-placeholder"
 				:maxlength="4"
 				placeholder="请输入验证码"
 				@confirm="handleRegister"
@@ -91,7 +91,7 @@
 
 <script setup lang="ts">
 	import config from '@/config'
-	import { isDark, themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { getCodeImg, register as registerApi } from '@/api/login'
 	import { modal } from '@/plugins/modal'
 	import { tab } from '@/plugins/tab'
@@ -273,7 +273,7 @@
 	}
 
 
-	/* uni-easyinput 内部输入文字与占位文字外部样式类（需定义在页面作用域内） */
+	/* uni-easyinput 内部文字外部样式类：input-value 随 isDark 在模板 :input-class 与 :class 同步声明以兼容 IDE 静态索引；placeholder 使用固定灰度单色静态传入 */
 	.register-input-value-light {
 		color: #303133 !important;
 		font-size: 14px;
@@ -284,13 +284,9 @@
 		font-size: 14px;
 	}
 
-	.register-placeholder-light {
-		color: #909399 !important;
-		font-size: 14px;
-	}
 
-	.register-placeholder-dark {
-		color: #8e95a3 !important;
+	.register-placeholder {
+		color: #909399 !important;
 		font-size: 14px;
 	}
 </style>

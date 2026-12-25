@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page about-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page about-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="about-header">
 			<image class="about-logo" src="/static/logo200.png" mode="aspectFit"></image>
 			<text class="about-app-name">若依移动端</text>
@@ -35,7 +35,7 @@
 
 <script setup lang="ts">
 	import config from '@/config'
-	import { themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 
 	const url = ref(config.appInfo.site_url)
 	const version = ref(config.appInfo.version)

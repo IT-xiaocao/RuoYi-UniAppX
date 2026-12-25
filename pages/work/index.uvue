@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page work-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page work-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="work-banner-wrap">
 			<swiper
 				class="work-swiper"
@@ -46,7 +46,7 @@
 
 <script setup lang="ts">
 	import type { IconsType } from '@/uni_modules/uni-icons-x/components/uni-icons/icons.ts'
-	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { isDark, syncChromeTheme } from '@/store/modules/theme'
 	import { modal } from '@/plugins/modal'
 	import { ensureAuthenticatedPage } from '@/permission'
 

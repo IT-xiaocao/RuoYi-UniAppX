@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page textview-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page textview-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="textview-card">
 			<text class="textview-title">{{ title }}</text>
 			<text class="textview-content">{{ content }}</text>
@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 	import { safeDecode } from '@/utils/common'
-	import { themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 
 	const title = ref('')
 	const content = ref('')

@@ -1,5 +1,5 @@
 <template>
-	<view class="app-page webview-page" :class="themeClass">
+	<view class="app-page webview-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<web-view v-if="pageUrl != ''" style="flex: 1" :src="pageUrl" @error="onWebViewError"></web-view>
 		<view v-else class="webview-empty">
 			<text class="webview-empty-text">未找到有效的网页地址</text>
@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 	import { isHttp } from '@/utils/validate'
-	import { themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { safeDecode } from '@/utils/common'
 
 	const pageUrl = ref('')

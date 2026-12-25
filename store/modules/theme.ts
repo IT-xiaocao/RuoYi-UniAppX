@@ -62,9 +62,7 @@ export const themeState = reactive({
 	resolvedTheme: computeResolvedTheme(initialMode)
 } as ThemeState)
 
-// 供页面根节点绑定 :class="themeClass" 与外部样式类使用；页面样式中只写 var 变量，不写媒体查询
 export const isDark = computed<boolean>(() => themeState.resolvedTheme === 'dark')
-export const themeClass = computed<string>(() => (themeState.resolvedTheme === 'dark' ? 'theme-dark' : 'theme-light'))
 
 /**
  * H5 与小程序非原生 setAppTheme 环境下，同步顶部导航栏、底部 tabBar 与页面底色，

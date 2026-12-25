@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page info-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page info-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="info-card">
 			<view
 				v-for="(item, index) in infoItems"
@@ -19,7 +19,7 @@
 
 <script setup lang="ts">
 	import { getUserProfile } from '@/api/system/user'
-	import { themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { PAGE_PATHS } from '@/utils/constant'
 	import { tab } from '@/plugins/tab'
 	import { ensureAuthenticatedPage } from '@/permission'

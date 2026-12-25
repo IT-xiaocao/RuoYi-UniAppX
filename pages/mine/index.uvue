@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page mine-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page mine-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="mine-header">
 			<view class="mine-header-left">
 				<view class="mine-avatar-box" @click="handleAvatarClick">
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 	import { userState, getInfoAction } from '@/store/modules/user'
-	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { isDark, syncChromeTheme } from '@/store/modules/theme'
 	import { getToken } from '@/utils/auth'
 	import { modal } from '@/plugins/modal'
 	import { tab } from '@/plugins/tab'

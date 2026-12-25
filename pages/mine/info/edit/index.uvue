@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="app-page edit-info-page" :class="themeClass">
+	<scroll-view direction="vertical" class="app-page edit-info-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="edit-form-card">
 			<uni-forms
 				ref="formRef"
@@ -10,45 +10,45 @@
 				err-show-type="undertext"
 				:border="false"
 			>
-				<uni-forms-item name="nickName" label="用户昵称" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="nickName" label="用户昵称" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.nickName"
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="30"
 						clearable
 						placeholder="请输入昵称"
 					></uni-easyinput>
 				</uni-forms-item>
 
-				<uni-forms-item name="phonenumber" label="手机号码" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="phonenumber" label="手机号码" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.phonenumber"
 						type="number"
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="11"
 						clearable
 						placeholder="请输入手机号码"
 					></uni-easyinput>
 				</uni-forms-item>
 
-				<uni-forms-item name="email" label="邮箱" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+				<uni-forms-item name="email" label="邮箱" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
 					<uni-easyinput
 						v-model="userForm.email"
-						:class="isDark ? 'app-easyinput-box-dark' : 'app-easyinput-box-light'"
+						:class="isDark ? 'app-easyinput-box-dark app-form-input-dark' : 'app-easyinput-box-light app-form-input-light'"
 						:input-class="isDark ? 'app-form-input-dark' : 'app-form-input-light'"
-						:placeholder-class="isDark ? 'app-form-placeholder-dark' : 'app-form-placeholder-light'"
+						placeholder-class="app-form-placeholder"
 						:maxlength="50"
 						clearable
 						placeholder="请输入邮箱"
 					></uni-easyinput>
 				</uni-forms-item>
 
-				<uni-forms-item name="sex" label="性别" required :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
-					<uni-data-checkbox v-model="userForm.sex" :localdata="sexs" :text-class="isDark ? 'app-checkbox-text-dark' : 'app-checkbox-text-light'"></uni-data-checkbox>
+				<uni-forms-item name="sex" label="性别" required :class="isDark ? 'app-form-label-dark' : 'app-form-label-light'" :label-class="isDark ? 'app-form-label-dark' : 'app-form-label-light'">
+					<uni-data-checkbox v-model="userForm.sex" :localdata="sexs" :class="isDark ? 'app-checkbox-text-dark' : 'app-checkbox-text-light'" :text-class="isDark ? 'app-checkbox-text-dark' : 'app-checkbox-text-light'"></uni-data-checkbox>
 				</uni-forms-item>
 			</uni-forms>
 
@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 	import { getUserProfile, updateUserProfile } from '@/api/system/user'
-	import { isDark, themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { modal } from '@/plugins/modal'
 	import { ensureAuthenticatedPage } from '@/permission'
 
@@ -165,7 +165,7 @@
 		margin-top: 20px;
 	}
 
-	/* uni-forms-item / uni-easyinput 内部节点外部样式类（需定义在页面作用域内） */
+	/* uni-forms-item / uni-easyinput 内部节点外部样式类（定义在页面作用域内；动态外部类名同步写入组件 :class 以兼容 IDE 静态索引，占位符用固定灰度静态传入） */
 	.app-form-label-light {
 		color: #303133 !important;
 		font-size: 14px;
@@ -186,13 +186,9 @@
 		font-size: 14px;
 	}
 
-	.app-form-placeholder-light {
-		color: #909399 !important;
-		font-size: 14px;
-	}
 
-	.app-form-placeholder-dark {
-		color: #8e95a3 !important;
+	.app-form-placeholder {
+		color: #909399 !important;
 		font-size: 14px;
 	}
 

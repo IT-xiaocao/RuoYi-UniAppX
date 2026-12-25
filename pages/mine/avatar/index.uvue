@@ -1,5 +1,5 @@
 <template>
-	<view class="app-page avatar-page" :class="themeClass">
+	<view class="app-page avatar-page" :class="isDark ? 'theme-dark' : 'theme-light'">
 		<view class="avatar-stage-area">
 			<view
 				class="crop-stage"
@@ -85,7 +85,7 @@
 
 <script setup lang="ts">
 	import config from '@/config'
-	import { themeClass } from '@/store/modules/theme'
+	import { isDark } from '@/store/modules/theme'
 	import { uploadAvatarDataUrl } from '@/api/system/user'
 	import { userState, setAvatarAction } from '@/store/modules/user'
 	import { isHttp } from '@/utils/validate'
