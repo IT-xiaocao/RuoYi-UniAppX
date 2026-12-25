@@ -1,0 +1,53 @@
+<template>
+	<scroll-view direction="vertical" class="app-page textview-page" :class="themeClass">
+		<view class="textview-card">
+			<text class="textview-title">{{ title }}</text>
+			<text class="textview-content">{{ content }}</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { safeDecode } from '@/utils/common'
+	import { themeClass } from '@/store/modules/theme'
+
+	const title = ref('')
+	const content = ref('')
+
+	onLoad((options) => {
+		const opts: any = options || {}
+		const rawTitle = typeof opts.title === 'string' ? opts.title : ''
+		const rawContent = typeof opts.content === 'string' ? opts.content : ''
+		title.value = safeDecode(rawTitle)
+		content.value = safeDecode(rawContent)
+		uni.setNavigationBarTitle({
+			title: title.value !== '' ? title.value : '浏览文本'
+		})
+	})
+</script>
+
+<style>
+	.textview-page {
+		padding: 15px;
+	}
+
+	.textview-card {
+		border-radius: 8px;
+		padding: 16px;
+		background-color: var(--app-surface);
+	}
+
+	.textview-title {
+		font-size: 17px;
+		font-weight: bold;
+		line-height: 24px;
+		color: var(--app-text);
+	}
+
+	.textview-content {
+		margin-top: 12px;
+		font-size: 14px;
+		line-height: 24px;
+		color: var(--app-text-secondary);
+	}
+</style>

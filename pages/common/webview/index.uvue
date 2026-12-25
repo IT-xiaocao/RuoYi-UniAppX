@@ -1,0 +1,57 @@
+<template>
+	<view class="app-page webview-page" :class="themeClass">
+		<web-view v-if="pageUrl != ''" style="flex: 1" :src="pageUrl" @error="onWebViewError"></web-view>
+		<view v-else class="webview-empty">
+			<text class="webview-empty-text">未找到有效的网页地址</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isHttp } from '@/utils/validate'
+	import { themeClass } from '@/store/modules/theme'
+	import { safeDecode } from '@/utils/common'
+
+	const pageUrl = ref('')
+
+	const onWebViewError = (event: UniWebViewErrorEvent) => {
+		const detail = event.detail as any
+		const errMsg = detail?.errMsg || '网页加载失败'
+		uni.showToast({
+			title: errMsg,
+			icon: 'none'
+		})
+	}
+
+	onLoad((options) => {
+		const opts: any = options || {}
+		const rawTitle = typeof opts.title === 'string' ? opts.title : ''
+		const rawUrl = typeof opts.url === 'string' ? opts.url : ''
+		if (rawTitle !== '') {
+			uni.setNavigationBarTitle({
+				title: safeDecode(rawTitle)
+			})
+		}
+		const decodedUrl = safeDecode(rawUrl)
+		if (decodedUrl !== '' && isHttp(decodedUrl)) {
+			pageUrl.value = decodedUrl
+		}
+	})
+</script>
+
+<style>
+	.webview-page {
+		flex: 1;
+	}
+
+	.webview-empty {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.webview-empty-text {
+		font-size: 14px;
+		color: var(--app-text-muted);
+	}
+</style>
