@@ -16,7 +16,7 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 
 - **蒸汽模式（App）**：`manifest.json` 已开启 `uni-app-x.vapor: true`，统一使用 `<script setup lang="ts">` 组合式写法，编译为字节码运行。
 - **uni-ui x 组件**：使用面向 uni-app x 重写的组件与样式隔离 2.0 规范，保留 RuoYi 的 `api / store / utils / plugins` 分层习惯。
-- **原生三模式主题**：支持亮色、暗色、跟随系统；原生导航栏、tabBar 与弹窗由 `theme.json` + `uni.setAppTheme` 驱动，页面样式通过 `themeClass` + 全局 CSS 变量实现，**业务代码不写 `@media` 媒体查询**。
+- **原生三模式主题**：支持亮色、暗色、跟随系统；原生导航栏、tabBar 与弹窗由 `theme.json` + `uni.setAppTheme` 驱动，页面样式通过 `isDark` 切换根节点主题类 + 全局 CSS 变量实现，**业务代码不写 `@media` 媒体查询**。
 - **轻量状态与插件**：用模块级 `reactive` 替代 Vuex，用显式 ES Module 替代 `Vue.prototype.$xxx` 挂载。
 
 ## 效果预览
@@ -86,8 +86,8 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 
 1. **原生配置**：`manifest.json` 配置 `app.defaultAppTheme: "auto"`、`web.darkmode: true`、`mp-weixin.darkmode: true`；`theme.json` 定义亮暗 `navBgColor`、`tabColor` 等变量，`pages.json` 用 `@变量` 引用，避免转场闪白/闪黑。
 2. **App 切换**：`store/modules/theme.ts` 调用 `uni.setAppTheme({ theme: 'light' | 'dark' | 'auto' })`，自动刷新原生导航栏、tabBar、`showModal` 等系统界面；偏好缓存于 `ruoyi_theme_mode`，启动时恢复。
-3. **页面样式**：`App.uvue` 中集中定义 `.theme-light` 和 `.theme-dark` 两套 CSS 变量（`--app-bg`、`--app-surface`、`--app-text` 等），每个页面根节点绑定 `:class="themeClass"`，页面样式直接写 `var(--app-*)`；子组件内部的输入文字、占位符、标签通过各页面作用域内的 `externalClasses`（配合 `isDark` 切换亮暗类）适配。
-4. **全平台一致切换**：App 调用 `uni.setAppTheme` 原生切换并联动导航栏、tabBar 与系统弹窗（`pages.json` 在 `APP` 平台保留 `@变量` 引用）；H5 和微信小程序同样支持亮色/暗色/跟随系统独立选择与持久化（缓存键 `ruoyi_theme_mode`），通过页面 `themeClass`/`isDark` 加 `uni.setNavigationBarColor`、`uni.setTabBarStyle` 同步顶栏和底部 tabBar 配色（tabBar 页在 `onPageShow` 兜底同步），仅在“跟随系统”开启时响应宿主 `hostTheme` 变化。非 App 端 `pages.json` 使用固定初始色而非 `@变量`，避免微信 `darkmode: true` 下原生导航栏/tabBar 被 `theme.json` 按宿主主题强制覆盖；`darkmode: true` 保持开启以保证 `onHostThemeChange` 正常触发。
+3. **页面样式**：`App.uvue` 中集中定义 `.theme-light` 和 `.theme-dark` 两套 CSS 变量（`--app-bg`、`--app-surface`、`--app-text` 等），每个页面根节点绑定 `:class="isDark ? 'theme-dark' : 'theme-light'"`，页面样式直接写 `var(--app-*)`；子组件内部的输入文字与标签通过各页面 `<style>` 作用域内的 `externalClasses` 适配，占位符使用统一的静态灰色类，同时兼顾 IDE 静态索引避免未使用误报。
+4. **全平台一致切换**：App 调用 `uni.setAppTheme` 原生切换并联动导航栏、tabBar 与系统弹窗（`pages.json` 在 `APP` 平台保留 `@变量` 引用）；H5 和微信小程序同样支持亮色/暗色/跟随系统独立选择与持久化（缓存键 `ruoyi_theme_mode`），通过页面 `isDark` 根主题类加 `uni.setNavigationBarColor`、`uni.setTabBarStyle` 同步顶栏和底部 tabBar 配色（tabBar 页在 `onPageShow` 兜底同步），仅在“跟随系统”开启时响应宿主 `hostTheme` 变化。非 App 端 `pages.json` 使用固定初始色而非 `@变量`，避免微信 `darkmode: true` 下原生导航栏/tabBar 被 `theme.json` 按宿主主题强制覆盖；`darkmode: true` 保持开启以保证 `onHostThemeChange` 正常触发。
 
 ## 工程目录结构
 
