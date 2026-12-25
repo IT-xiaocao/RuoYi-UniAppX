@@ -1,0 +1,174 @@
+<template>
+	<scroll-view direction="vertical" class="app-page work-page" :class="themeClass">
+		<view class="work-banner-wrap">
+			<swiper
+				class="work-swiper"
+				:style="swiperStyle"
+				:current="current"
+				:autoplay="true"
+				:interval="4000"
+				:circular="true"
+				:indicator-dots="true"
+				<!-- #ifndef APP -->
+				indicator-color="rgba(255,255,255,0.6)"
+				indicator-active-color="#ffffff"
+				<!-- #endif -->
+				<!-- #ifdef APP -->
+				indicator-style="background-color: rgba(255,255,255,0.6); width: 6px; height: 6px;"
+				indicator-active-style="background-color: #ffffff; width: 12px; height: 6px;"
+				<!-- #endif -->
+				@change="changeSwiper"
+			>
+				<swiper-item v-for="item in banners" :key="item.image">
+					<view class="swiper-item-box" @click="clickBannerItem(item)">
+						<image :src="item.image" mode="aspectFit" class="banner-image"></image>
+					</view>
+				</swiper-item>
+			</swiper>
+		</view>
+
+		<view class="work-section-wrap">
+			<uni-section title="系统管理" type="line"></uni-section>
+			<view class="work-grid">
+				<view
+					v-for="item in gridItems"
+					:key="item.title"
+					class="work-grid-item"
+					@click="changeGrid(item)"
+				>
+					<uni-icons :type="item.icon" class="work-grid-icon" :style="{ color: item.color }"></uni-icons>
+					<text class="work-grid-text">{{ item.title }}</text>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import type { IconsType } from '@/uni_modules/uni-icons-x/components/uni-icons/icons.ts'
+	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { ensureAuthenticatedPage } from '@/permission'
+
+	type BannerItem = {
+		image: string
+	}
+
+	type GridItem = {
+		title: string
+		icon: IconsType
+		color: string
+	}
+
+	const current = ref(0)
+	// banner 原图尺寸为 690 x 270，按可用宽度等比计算容器高度，保证左右画面完整不裁切
+	const BANNER_RATIO = 270 / 690
+	const windowWidth = ref(uni.getWindowInfo().windowWidth)
+	const bannerHeight = computed<number>(() => {
+		return Math.round(Math.max(120, (windowWidth.value - 30) * BANNER_RATIO))
+	})
+	const swiperStyle = computed(() => {
+		return { height: `${bannerHeight.value}px` }
+	})
+
+	onResize(() => {
+		windowWidth.value = uni.getWindowInfo().windowWidth
+	})
+	const banners: BannerItem[] = [
+		{ image: '/static/images/banner/banner01.jpg' },
+		{ image: '/static/images/banner/banner02.jpg' },
+		{ image: '/static/images/banner/banner03.jpg' }
+	]
+
+	const gridItems: GridItem[] = [
+		{ title: '用户管理', icon: 'person-filled', color: '#3c96f3' },
+		{ title: '角色管理', icon: 'contact-filled', color: '#5b8ff9' },
+		{ title: '菜单管理', icon: 'bars', color: '#13c2c2' },
+		{ title: '部门管理', icon: 'person', color: '#597ef7' },
+		{ title: '岗位管理', icon: 'heart-filled', color: '#eb2f96' },
+		{ title: '字典管理', icon: 'list', color: '#2f54eb' },
+		{ title: '参数设置', icon: 'gear', color: '#722ed1' },
+		{ title: '通知公告', icon: 'chatbubble-filled', color: '#fa8c16' },
+		{ title: '日志管理', icon: 'compose', color: '#52c41a' }
+	]
+
+	const changeSwiper = (e: UniSwiperChangeEvent) => {
+		current.value = e.detail.current
+	}
+
+	const clickBannerItem = (item: BannerItem) => {
+		console.info('banner click', item.image)
+	}
+
+	const changeGrid = (_item: GridItem) => {
+		modal.showToast('模块建设中~')
+	}
+
+	onLoad(() => {
+		ensureAuthenticatedPage()
+	})
+
+	// #ifndef APP
+	onPageShow(() => {
+		syncChromeTheme()
+	})
+	// #endif
+</script>
+
+<style>
+	.work-page {
+		padding-bottom: 20px;
+	}
+
+	.work-banner-wrap {
+		margin: 14px 15px 12px;
+		border-radius: 10px;
+		overflow: hidden;
+	}
+
+	.swiper-item-box {
+		width: 100%;
+		height: 100%;
+	}
+
+	.banner-image {
+		width: 100%;
+		height: 100%;
+	}
+
+	.work-section-wrap {
+		margin: 0 15px;
+		border-radius: 8px;
+		overflow: hidden;
+	}
+
+	.work-grid {
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding-bottom: 8px;
+		background-color: var(--app-surface);
+	}
+
+	.work-grid-item {
+		width: 25%;
+		padding: 12px 0 10px;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.work-grid-icon {
+		font-size: 30px;
+		width: 34px;
+		height: 34px;
+		line-height: 34px;
+		text-align: center;
+	}
+
+	.work-grid-text {
+		margin-top: 6px;
+		font-size: 13px;
+		text-align: center;
+		color: var(--app-text);
+	}
+</style>

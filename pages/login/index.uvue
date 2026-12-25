@@ -1,0 +1,305 @@
+<template>
+	<scroll-view direction="vertical" class="app-page login-page" :class="themeClass">
+		<view class="login-logo-row">
+			<image :src="globalConfig.appInfo.logo" class="login-logo" mode="aspectFit"></image>
+			<text class="login-title">若依移动端登录</text>
+		</view>
+
+		<view class="login-form">
+			<uni-easyinput
+				v-model.trim="loginForm.username"
+				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
+				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				:maxlength="30"
+				clearable
+				placeholder="请输入账号"
+				confirm-type="next"
+			>
+				<template #left>
+					<view class="login-prefix-icon">
+						<app-icon name="user" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<uni-easyinput
+				v-model="loginForm.password"
+				type="password"
+				password-icon
+				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
+				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				:maxlength="20"
+				placeholder="请输入密码"
+				@confirm="handleLogin"
+			>
+				<template #left>
+					<view class="login-prefix-icon">
+						<app-icon name="password" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<uni-easyinput
+				v-if="captchaEnabled"
+				v-model="loginForm.code"
+				type="number"
+				:class="isDark ? 'login-input app-pill-input-dark' : 'login-input app-pill-input-light'"
+				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
+				:placeholder-class="isDark ? 'login-placeholder-dark' : 'login-placeholder-light'"
+				:maxlength="4"
+				placeholder="请输入验证码"
+				@confirm="handleLogin"
+			>
+				<template #left>
+					<view class="login-prefix-icon">
+						<app-icon name="code" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+				<template #right>
+					<view class="login-code-wrap" @click="getCode">
+						<image v-if="codeUrl != ''" :src="codeUrl" class="login-code-img" mode="aspectFit"></image>
+						<text v-else class="login-code-placeholder">刷新</text>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<view class="btn-primary login-btn" @click="handleLogin" :class="submitting ? 'btn-disabled' : ''"><text class="btn-primary-text">{{ submitting ? '登录中...' : '登录' }}</text></view>
+
+			<view v-if="registerEnabled" class="login-register-row">
+				<text class="login-register-tip">没有账号？</text>
+				<text class="login-link" @click="handleUserRegister">立即注册</text>
+			</view>
+
+			<view class="login-agreement-row">
+				<text class="login-agreement-text">登录即代表同意</text>
+				<text class="login-link" @click="handleAgreement(1)">《用户协议》</text>
+				<text class="login-link" @click="handleAgreement(0)">《隐私协议》</text>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import config from '@/config'
+	import { isDark, themeClass } from '@/store/modules/theme'
+	import { getCodeImg } from '@/api/login'
+	import { getToken } from '@/utils/auth'
+	import { loginAction, getInfoAction } from '@/store/modules/user'
+	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
+	import { PAGE_PATHS } from '@/utils/constant'
+
+	const globalConfig = config
+	const codeUrl = ref('')
+	const captchaEnabled = ref(true)
+	// 用户注册开关（保持旧版默认关闭，可通过改为 true 开放注册入口）
+	const registerEnabled = ref(false)
+	const submitting = ref(false)
+	const codeLoading = ref(false)
+
+	const loginForm = reactive({
+		username: 'admin',
+		password: 'admin123',
+		code: '',
+		uuid: ''
+	})
+
+	const getCode = () => {
+		if (codeLoading.value) {
+			return
+		}
+		codeLoading.value = true
+		getCodeImg().then((res) => {
+			captchaEnabled.value = res.captchaEnabled === undefined ? true : Boolean(res.captchaEnabled)
+			if (captchaEnabled.value && res.img) {
+				codeUrl.value = `data:image/gif;base64,${res.img}`
+				loginForm.uuid = res.uuid || ''
+			} else {
+				codeUrl.value = ''
+				loginForm.uuid = ''
+			}
+		}).catch(() => {
+			modal.msg('验证码获取失败，请检查后端连接后点击图片重试')
+		}).finally(() => {
+			codeLoading.value = false
+		})
+	}
+
+	const handleUserRegister = () => {
+		tab.redirectTo(PAGE_PATHS.REGISTER)
+	}
+
+	const handleAgreement = (index: number) => {
+		const agreement = globalConfig.appInfo.agreements[index]
+		if (!agreement) {
+			return
+		}
+		const url = `${PAGE_PATHS.WEBVIEW}?title=${encodeURIComponent(agreement.title)}&url=${encodeURIComponent(agreement.url)}`
+		tab.navigateTo(url)
+	}
+
+	const handleLogin = () => {
+		if (submitting.value) {
+			return
+		}
+		if (loginForm.username.trim() === '') {
+			modal.msgError('请输入账号')
+			return
+		}
+		if (loginForm.password === '') {
+			modal.msgError('请输入密码')
+			return
+		}
+		if (loginForm.code === '' && captchaEnabled.value) {
+			modal.msgError('请输入验证码')
+			return
+		}
+		submitting.value = true
+		modal.loading('登录中，请耐心等待...')
+		loginAction(loginForm).then(() => {
+			return getInfoAction()
+		}).then(() => {
+			modal.closeLoading()
+			submitting.value = false
+			tab.reLaunch(PAGE_PATHS.HOME)
+		}).catch(() => {
+			modal.closeLoading()
+			submitting.value = false
+			if (captchaEnabled.value) {
+				getCode()
+			}
+		})
+	}
+
+	// setup 顶层执行等价于选项式 created
+	getCode()
+
+	onLoad(() => {
+		if (getToken()) {
+			tab.reLaunch(PAGE_PATHS.HOME)
+		}
+	})
+</script>
+
+<style>
+	.login-page {
+		padding-top: 48px;
+		background-color: var(--app-plain-bg);
+	}
+
+	.login-logo-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.login-logo {
+		width: 44px;
+		height: 44px;
+		border-radius: 8px;
+	}
+
+	.login-title {
+		margin-left: 10px;
+		font-size: 21px;
+		font-weight: bold;
+		color: var(--app-text);
+	}
+
+	.login-form {
+		width: 82%;
+		align-self: center;
+		margin-top: 36px;
+	}
+
+	.login-input {
+		margin-top: 20px;
+		min-height: 46px;
+	}
+
+	.login-prefix-icon {
+		width: 34px;
+		padding-left: 12px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+	}
+
+	.login-code-wrap {
+		width: 112px;
+		height: 40px;
+		margin-right: 4px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.login-code-img {
+		width: 106px;
+		height: 36px;
+		border-radius: 6px;
+	}
+
+	.login-code-placeholder {
+		font-size: 12px;
+		color: var(--app-primary);
+	}
+
+	.login-btn {
+		margin-top: 36px;
+		width: 100%;
+	}
+
+	.login-register-row {
+		margin-top: 16px;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.login-register-tip {
+		font-size: 14px;
+		color: var(--app-text-muted);
+	}
+
+	.login-link {
+		font-size: 14px;
+		color: var(--app-primary);
+	}
+
+	.login-agreement-row {
+		margin-top: 24px;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.login-agreement-text {
+		font-size: 13px;
+		color: var(--app-text-muted);
+	}
+
+
+	/* uni-easyinput 内部输入文字与占位文字外部样式类（需定义在页面作用域内） */
+	.login-input-value-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.login-input-value-dark {
+		color: #f3f4f6 !important;
+		font-size: 14px;
+	}
+
+	.login-placeholder-light {
+		color: #909399 !important;
+		font-size: 14px;
+	}
+
+	.login-placeholder-dark {
+		color: #8e95a3 !important;
+		font-size: 14px;
+	}
+</style>

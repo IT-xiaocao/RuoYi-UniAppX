@@ -1,0 +1,296 @@
+<template>
+	<scroll-view direction="vertical" class="app-page register-page" :class="themeClass">
+		<view class="register-logo-row">
+			<image :src="globalConfig.appInfo.logo" class="register-logo" mode="aspectFit"></image>
+			<text class="register-title">若依移动端注册</text>
+		</view>
+
+		<view class="register-form">
+			<uni-easyinput
+				v-model.trim="registerForm.username"
+				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
+				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				:maxlength="30"
+				clearable
+				placeholder="请输入账号"
+			>
+				<template #left>
+					<view class="register-prefix-icon">
+						<app-icon name="user" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<uni-easyinput
+				v-model="registerForm.password"
+				type="password"
+				password-icon
+				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
+				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				:maxlength="20"
+				placeholder="请输入密码"
+			>
+				<template #left>
+					<view class="register-prefix-icon">
+						<app-icon name="password" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<uni-easyinput
+				v-model="registerForm.confirmPassword"
+				type="password"
+				password-icon
+				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
+				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				:maxlength="20"
+				placeholder="请输入重复密码"
+			>
+				<template #left>
+					<view class="register-prefix-icon">
+						<app-icon name="password" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<uni-easyinput
+				v-if="captchaEnabled"
+				v-model="registerForm.code"
+				type="number"
+				:class="isDark ? 'register-input app-pill-input-dark' : 'register-input app-pill-input-light'"
+				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
+				:placeholder-class="isDark ? 'register-placeholder-dark' : 'register-placeholder-light'"
+				:maxlength="4"
+				placeholder="请输入验证码"
+				@confirm="handleRegister"
+			>
+				<template #left>
+					<view class="register-prefix-icon">
+						<app-icon name="code" size="18px" color="#909399"></app-icon>
+					</view>
+				</template>
+				<template #right>
+					<view class="register-code-wrap" @click="getCode">
+						<image v-if="codeUrl != ''" :src="codeUrl" class="register-code-img" mode="aspectFit"></image>
+						<text v-else class="register-code-placeholder">刷新</text>
+					</view>
+				</template>
+			</uni-easyinput>
+
+			<view class="btn-primary register-btn" @click="handleRegister" :class="submitting ? 'btn-disabled' : ''"><text class="btn-primary-text">{{ submitting ? '注册中...' : '注册' }}</text></view>
+		</view>
+
+		<view class="register-footer">
+			<text class="register-login-link" @click="handleUserLogin">使用已有账号登录</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import config from '@/config'
+	import { isDark, themeClass } from '@/store/modules/theme'
+	import { getCodeImg, register as registerApi } from '@/api/login'
+	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
+	import { PAGE_PATHS } from '@/utils/constant'
+
+	const globalConfig = config
+	const codeUrl = ref('')
+	const captchaEnabled = ref(true)
+	const submitting = ref(false)
+	const codeLoading = ref(false)
+
+	const registerForm = reactive({
+		username: '',
+		password: '',
+		confirmPassword: '',
+		code: '',
+		uuid: ''
+	})
+
+	const getCode = () => {
+		if (codeLoading.value) {
+			return
+		}
+		codeLoading.value = true
+		getCodeImg().then((res) => {
+			captchaEnabled.value = res.captchaEnabled === undefined ? true : Boolean(res.captchaEnabled)
+			if (captchaEnabled.value && res.img) {
+				codeUrl.value = `data:image/gif;base64,${res.img}`
+				registerForm.uuid = res.uuid || ''
+			} else {
+				codeUrl.value = ''
+				registerForm.uuid = ''
+			}
+		}).catch(() => {
+			modal.msg('验证码获取失败，请检查后端连接后点击图片重试')
+		}).finally(() => {
+			codeLoading.value = false
+		})
+	}
+
+	const handleUserLogin = () => {
+		tab.redirectTo(PAGE_PATHS.LOGIN)
+	}
+
+	const handleRegister = () => {
+		if (submitting.value) {
+			return
+		}
+		if (registerForm.username.trim() === '') {
+			modal.msgError('请输入您的账号')
+			return
+		}
+		if (registerForm.password === '') {
+			modal.msgError('请输入您的密码')
+			return
+		}
+		if (registerForm.confirmPassword === '') {
+			modal.msgError('请再次输入您的密码')
+			return
+		}
+		if (registerForm.password !== registerForm.confirmPassword) {
+			modal.msgError('两次输入的密码不一致')
+			return
+		}
+		if (registerForm.code === '' && captchaEnabled.value) {
+			modal.msgError('请输入验证码')
+			return
+		}
+		submitting.value = true
+		modal.loading('注册中，请耐心等待...')
+		registerApi({
+			username: registerForm.username.trim(),
+			password: registerForm.password,
+			confirmPassword: registerForm.confirmPassword,
+			code: registerForm.code,
+			uuid: registerForm.uuid
+		}).then(() => {
+			modal.closeLoading()
+			submitting.value = false
+			uni.showModal({
+				title: '系统提示',
+				content: `恭喜你，您的账号 ${registerForm.username} 注册成功！`,
+				showCancel: false,
+				success: () => {
+					uni.redirectTo({
+						url: PAGE_PATHS.LOGIN
+					})
+				}
+			})
+		}).catch(() => {
+			modal.closeLoading()
+			submitting.value = false
+			if (captchaEnabled.value) {
+				getCode()
+			}
+		})
+	}
+
+	getCode()
+</script>
+
+<style>
+	.register-page {
+		padding-top: 42px;
+		background-color: var(--app-plain-bg);
+	}
+
+	.register-logo-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.register-logo {
+		width: 44px;
+		height: 44px;
+		border-radius: 8px;
+	}
+
+	.register-title {
+		margin-left: 10px;
+		font-size: 21px;
+		font-weight: bold;
+		color: var(--app-text);
+	}
+
+	.register-form {
+		width: 82%;
+		align-self: center;
+		margin-top: 30px;
+	}
+
+	.register-input {
+		margin-top: 16px;
+		min-height: 46px;
+	}
+
+	.register-prefix-icon {
+		width: 34px;
+		padding-left: 12px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+	}
+
+	.register-code-wrap {
+		width: 112px;
+		height: 40px;
+		margin-right: 4px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.register-code-img {
+		width: 106px;
+		height: 36px;
+		border-radius: 6px;
+	}
+
+	.register-code-placeholder {
+		font-size: 12px;
+		color: var(--app-primary);
+	}
+
+	.register-btn {
+		margin-top: 32px;
+		width: 100%;
+	}
+
+	.register-footer {
+		margin-top: 24px;
+		align-items: center;
+	}
+
+	.register-login-link {
+		font-size: 14px;
+		color: var(--app-primary);
+	}
+
+
+	/* uni-easyinput 内部输入文字与占位文字外部样式类（需定义在页面作用域内） */
+	.register-input-value-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.register-input-value-dark {
+		color: #f3f4f6 !important;
+		font-size: 14px;
+	}
+
+	.register-placeholder-light {
+		color: #909399 !important;
+		font-size: 14px;
+	}
+
+	.register-placeholder-dark {
+		color: #8e95a3 !important;
+		font-size: 14px;
+	}
+</style>

@@ -1,24 +1,82 @@
 <template>
-	<view>
-		<image class="logo" src="/static/logo.png"></image>
-		<text class="title">{{title}}</text>
+	<view class="app-page index-page" :class="themeClass">
+		<view class="index-hero">
+			<image class="index-logo" src="/static/logo.png" mode="aspectFit"></image>
+			<text class="index-hello">Hello RuoYi</text>
+			<text class="index-subtitle">uni-app x · uni-ui x · 原生主题</text>
+			<text v-if="userState.name != ''" class="index-welcome">欢迎回来，{{ userState.name }}</text>
+		</view>
+
+		<view class="index-footer">
+			<view class="btn-primary index-work-btn" @click="goWork"><text class="btn-primary-text">进入工作台</text></view>
+		</view>
 	</view>
 </template>
 
-<script setup>
-	const title = ref('Hello')
+<script setup lang="ts">
+	import { userState } from '@/store/modules/user'
+	import { themeClass, syncChromeTheme } from '@/store/modules/theme'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { PAGE_PATHS } from '@/utils/constant'
+
+	const goWork = () => {
+		uni.switchTab({
+			url: PAGE_PATHS.WORK
+		})
+	}
+
+	onLoad(() => {
+		ensureAuthenticatedPage()
+	})
+
+	// #ifndef APP
+	onPageShow(() => {
+		syncChromeTheme()
+	})
+	// #endif
 </script>
 
 <style>
-	.logo {
-		height: 100px;
-		width: 100px;
-		margin: 100px auto 25px auto;
+	.index-page {
+		justify-content: space-between;
+		padding-bottom: 40px;
 	}
 
-	.title {
-		font-size: 18px;
-		color: #8f8f94;
-		text-align: center;
+	.index-hero {
+		margin-top: 120px;
+		align-items: center;
+	}
+
+	.index-logo {
+		width: 96px;
+		height: 96px;
+		border-radius: 16px;
+	}
+
+	.index-hello {
+		margin-top: 24px;
+		font-size: 24px;
+		font-weight: bold;
+		color: var(--app-primary);
+	}
+
+	.index-subtitle {
+		margin-top: 8px;
+		font-size: 13px;
+		color: var(--app-text-muted);
+	}
+
+	.index-welcome {
+		margin-top: 16px;
+		font-size: 14px;
+		color: var(--app-text-secondary);
+	}
+
+	.index-footer {
+		padding: 0 32px;
+	}
+
+	.index-work-btn {
+		width: 100%;
 	}
 </style>
