@@ -7,7 +7,7 @@
 
 		<view class="register-form">
 			<uni-easyinput
-				v-model.trim="registerForm.username"
+				v-model="registerForm.username"
 				:class="isDark ? 'register-input app-pill-input-dark register-input-value-dark' : 'register-input app-pill-input-light register-input-value-light'"
 				:input-class="isDark ? 'register-input-value-dark' : 'register-input-value-light'"
 				placeholder-class="register-placeholder"

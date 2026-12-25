@@ -7,7 +7,7 @@
 
 		<view class="login-form">
 			<uni-easyinput
-				v-model.trim="loginForm.username"
+				v-model="loginForm.username"
 				:class="isDark ? 'login-input app-pill-input-dark login-input-value-dark' : 'login-input app-pill-input-light login-input-value-light'"
 				:input-class="isDark ? 'login-input-value-dark' : 'login-input-value-light'"
 				placeholder-class="login-placeholder"
