@@ -1,0 +1,70 @@
+<template>
+	<text class="app-icon-glyph" :style="iconStyle">{{ glyph }}</text>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		name?: string
+		size?: string | number
+		color?: string
+	}>(), {
+		name: '',
+		size: '20px',
+		color: ''
+	})
+
+	// 对应旧项目 iconfont.ttf 的 Unicode 字形，避免 App 不支持 :before 伪元素
+	const GLYPHS: Record<string, string> = {
+		'user': '\ue7ae',
+		'password': '\ue8b2',
+		'code': '\ue699',
+		'setting': '\ue6cc',
+		'share': '\ue739',
+		'edit': '\ue60c',
+		'version': '\ue63f',
+		'service': '\ue6ff',
+		'friendfill': '\ue726',
+		'community': '\ue741',
+		'people': '\ue736',
+		'dianzan': '\uec7f',
+		'right': '\ue7eb',
+		'logout': '\ue61d',
+		'help': '\ue616',
+		'github': '\ue628',
+		'aixin': '\ue601',
+		'clean': '\ue607',
+		'refresh': '\ue604'
+	}
+
+	const glyph = computed<string>(() => {
+		return GLYPHS[props.name] || ''
+	})
+
+	const iconStyle = computed(() => {
+		const sizeText = typeof props.size === 'number' ? `${props.size}px` : props.size
+		const style: Record<string, string> = {
+			'font-size': sizeText,
+			'width': sizeText,
+			'height': sizeText,
+			'line-height': sizeText,
+			'color': props.color !== '' ? props.color : (isDark.value ? '#c7cbd1' : '#606266')
+		}
+		return style
+	})
+</script>
+
+<style>
+	@font-face {
+		font-family: RuoYiIconFont;
+		src: url('../../static/font/iconfont.ttf');
+	}
+
+	.app-icon-glyph {
+		font-family: RuoYiIconFont;
+		font-style: normal;
+		text-align: center;
+		flex-shrink: 0;
+	}
+</style>

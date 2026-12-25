@@ -1,0 +1,141 @@
+<template>
+	<view :class="isDark ? 'uni-section uni-section-dark' : 'uni-section uni-section-light'" @click="onClick">
+		<view class="uni-section-header">
+			<view v-if="type == 'line'" class="uni-section-decoration-line"></view>
+			<view v-else-if="type == 'circle'" class="uni-section-decoration-circle"></view>
+			<view v-else-if="type == 'square'" class="uni-section-decoration-square"></view>
+			<slot v-else name="decoration"></slot>
+			<view class="uni-section-content">
+				<text class="uni-section-title" :style="titleStyle">{{ title }}</text>
+				<text v-if="subTitle != ''" class="uni-section-subtitle" :style="subTitleStyle">{{ subTitle }}</text>
+			</view>
+			<view v-if="hasRightSlot" class="uni-section-right">
+				<slot name="right"></slot>
+			</view>
+		</view>
+		<view class="uni-section-body" :style="bodyStyle">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		type?: string
+		title?: string
+		titleFontSize?: string
+		titleColor?: string
+		subTitle?: string
+		subTitleFontSize?: string
+		subTitleColor?: string
+		padding?: string | boolean
+	}>(), {
+		type: '',
+		title: '',
+		titleFontSize: '15px',
+		titleColor: '',
+		subTitle: '',
+		subTitleFontSize: '12px',
+		subTitleColor: '',
+		padding: false
+	})
+
+	const emit = defineEmits<{
+		click: []
+	}>()
+
+	const slots = useSlots()
+	const hasRightSlot = computed<boolean>(() => slots['right'] != null)
+
+	const titleStyle = computed(() => {
+		const style: Record<string, string> = {
+			'font-size': props.titleFontSize,
+			'color': props.titleColor !== '' ? props.titleColor : (isDark.value ? '#e5e7eb' : '#333333')
+		}
+		return style
+	})
+
+	const subTitleStyle = computed(() => {
+		const style: Record<string, string> = {
+			'font-size': props.subTitleFontSize,
+			'color': props.subTitleColor !== '' ? props.subTitleColor : (isDark.value ? '#9aa0a6' : '#999999')
+		}
+		return style
+	})
+
+	const bodyStyle = computed(() => {
+		const value = props.padding
+		const padding = typeof value === 'string' && value !== '' ? value : (value === true ? '10px' : '0px')
+		return {
+			'padding': padding
+		}
+	})
+
+	const onClick = () => {
+		emit('click')
+	}
+</script>
+
+<style>
+	.uni-section {
+		border-radius: 8px;
+		overflow: hidden;
+	}
+
+	.uni-section-light {
+		background-color: #ffffff;
+	}
+
+	.uni-section-dark {
+		background-color: #1e1e1e;
+	}
+
+	.uni-section-header {
+		flex-direction: row;
+		align-items: center;
+		padding: 12px 14px;
+	}
+
+	.uni-section-decoration-line {
+		width: 4px;
+		height: 14px;
+		border-radius: 4px;
+		background-color: #3c96f3;
+		margin-right: 8px;
+	}
+
+	.uni-section-decoration-circle {
+		width: 8px;
+		height: 8px;
+		border-radius: 8px;
+		background-color: #3c96f3;
+		margin-right: 8px;
+	}
+
+	.uni-section-decoration-square {
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+		background-color: #3c96f3;
+		margin-right: 8px;
+	}
+
+	.uni-section-content {
+		flex: 1;
+		flex-direction: column;
+	}
+
+	.uni-section-title {
+		font-weight: bold;
+	}
+
+	.uni-section-subtitle {
+		margin-top: 2px;
+	}
+
+	.uni-section-right {
+		font-size: 14px;
+	}
+</style>
