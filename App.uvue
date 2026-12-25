@@ -1,51 +1,264 @@
-<script setup>
-	// #ifdef APP-ANDROID || APP-HARMONY
-	let firstBackTime = 0
-	// #endif
+<script setup lang="ts">
+import config from '@/config'
+import { initTheme } from '@/store/modules/theme'
+import { getInfoAction } from '@/store/modules/user'
+import { getToken } from '@/utils/auth'
 
-	onLaunch(() => {
-		console.log('App Launch')
-	})
+defineOptions({
+	globalData: {
+		config
+	}
+})
 
-	onAppShow(() => {
-		console.log('App Show')
-	})
+// #ifdef APP-ANDROID || APP-HARMONY
+let firstBackTime = 0
+// #endif
 
-	onAppHide(() => {
-		console.log('App Hide')
-	})
+onLaunch(() => {
+	// 启动时恢复原生主题偏好：theme.json 联动原生导航栏/tabBar，themeState 同步驱动页面 themeClass
+	initTheme()
+	// 本地有 token 时静默同步用户资料，保证冷启动直接进首页也能显示昵称与头像
+	if (getToken() !== '') {
+		getInfoAction().catch(() => {})
+	}
+})
 
-	// #ifdef APP-ANDROID || APP-HARMONY
-	onLastPageBackPress(() => {
-		console.log('App LastPageBackPress')
-		if (firstBackTime == 0) {
-			uni.showToast({
-				title: '再按一次退出应用',
-				position: 'bottom',
-			})
-			firstBackTime = Date.now()
-			setTimeout(() => {
-				firstBackTime = 0
-			}, 2000)
-		} else if (Date.now() - firstBackTime < 2000) {
-			firstBackTime = Date.now()
-			uni.exit()
-		}
-	})
-
-	onExit(() => {
-		console.log('App Exit')
-	})
-	// #endif
+// #ifdef APP-ANDROID || APP-HARMONY
+onLastPageBackPress(() => {
+	if (firstBackTime == 0) {
+		uni.showToast({
+			title: '再按一次退出应用',
+			position: 'bottom'
+		})
+		firstBackTime = Date.now()
+		setTimeout(() => {
+			firstBackTime = 0
+		}, 2000)
+	} else if (Date.now() - firstBackTime < 2000) {
+		firstBackTime = Date.now()
+		uni.exit()
+	}
+})
+// #endif
 </script>
 
 <style>
-	/*每个页面公共css */
-	.uni-row {
-		flex-direction: row;
-	}
+/*
+ * 全局主题变量（仅在 App.uvue 定义一次，不使用媒体查询）
+ * 各页面根节点绑定 :class="themeClass"（theme-light / theme-dark），页面内样式直接通过 var 函数引用
+ */
+.theme-light {
+	--app-bg: #f5f6f7;
+	--app-plain-bg: #ffffff;
+	--app-surface: #ffffff;
+	--app-surface-secondary: #f0f2f5;
+	--app-text: #303133;
+	--app-text-secondary: #606266;
+	--app-text-muted: #909399;
+	--app-primary: #3c96f3;
+	--app-border: #eaeef1;
+}
 
-	.uni-column {
-		flex-direction: column;
-	}
+.theme-dark {
+	--app-bg: #121212;
+	--app-plain-bg: #121212;
+	--app-surface: #1e1e1e;
+	--app-surface-secondary: #2a2a2a;
+	--app-text: #e5e7eb;
+	--app-text-secondary: #b5bcc6;
+	--app-text-muted: #8e95a3;
+	--app-primary: #66b1ff;
+	--app-border: #2d2d2d;
+}
+
+.app-page {
+	flex: 1;
+	width: 100%;
+	background-color: var(--app-bg);
+}
+
+.app-row {
+	flex-direction: row;
+}
+
+.app-column {
+	flex-direction: column;
+}
+
+.app-align-center {
+	align-items: center;
+}
+
+.app-justify-center {
+	justify-content: center;
+}
+
+.app-justify-between {
+	justify-content: space-between;
+}
+
+.app-flex-1 {
+	flex: 1;
+}
+
+.text-center {
+	text-align: center;
+}
+
+.app-card {
+	background-color: var(--app-surface);
+	border-radius: 8px;
+}
+
+.app-text {
+	font-size: 14px;
+	color: var(--app-text);
+}
+
+.app-text-secondary {
+	font-size: 14px;
+	color: var(--app-text-secondary);
+}
+
+.app-text-muted {
+	font-size: 12px;
+	color: var(--app-text-muted);
+}
+
+.app-text-primary {
+	font-size: 14px;
+	color: var(--app-primary);
+}
+
+.app-title {
+	font-size: 18px;
+	font-weight: bold;
+	color: var(--app-text);
+}
+
+/* 通用列表菜单（无伪元素、无关系选择器） */
+.menu-list {
+	margin: 15px;
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.menu-cell {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 15px;
+	background-color: var(--app-surface);
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+	border-bottom-color: var(--app-border);
+}
+
+.menu-cell-last {
+	border-bottom-width: 0px;
+}
+
+.menu-cell-left {
+	flex: 1;
+	flex-direction: row;
+	align-items: center;
+}
+
+.menu-cell-right {
+	flex-direction: row;
+	align-items: center;
+}
+
+.menu-cell-label {
+	font-size: 14px;
+	color: var(--app-text);
+	margin-left: 8px;
+}
+
+.menu-cell-value {
+	font-size: 14px;
+	color: var(--app-text-muted);
+}
+
+.menu-arrow {
+	width: 7px;
+	height: 7px;
+	border-top-width: 2px;
+	border-top-style: solid;
+	border-top-color: #c0c4cc;
+	border-right-width: 2px;
+	border-right-style: solid;
+	border-right-color: #c0c4cc;
+	transform: rotate(45deg);
+	margin-left: 10px;
+}
+
+/*
+ * 通用按钮：使用 view + text 的 flex 居中，避免内置 button 的 size-default 上下 12px padding 导致文字靠下
+ */
+.btn-primary {
+	height: 45px;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	background-color: #3c96f3;
+	border-radius: 22px;
+}
+
+.btn-secondary {
+	height: 45px;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	background-color: var(--app-surface-secondary);
+	border-radius: 22px;
+}
+
+.btn-primary-text {
+	font-size: 16px;
+	line-height: 20px;
+	color: #ffffff;
+	text-align: center;
+	transform: translateY(-1px);
+}
+
+.btn-secondary-text {
+	font-size: 15px;
+	line-height: 20px;
+	color: var(--app-text);
+	text-align: center;
+	transform: translateY(-1px);
+}
+
+.btn-disabled {
+	opacity: 0.6;
+}
+
+/*
+ * uni-ui-x 根节点样式类（作用于组件根节点，统一写在 App.uvue）
+ * input-class / placeholder-class / label-class 属于子组件内部节点外部样式类，按规范放在各页面 <style> 中定义
+ */
+.app-easyinput-box-light {
+	background-color: #ffffff !important;
+	border-color: #e5e7eb !important;
+	border-radius: 8px !important;
+}
+
+.app-easyinput-box-dark {
+	background-color: #262626 !important;
+	border-color: #3a3a3a !important;
+	border-radius: 8px !important;
+}
+
+.app-pill-input-light {
+	background-color: #f5f6f7 !important;
+	border-color: #f5f6f7 !important;
+	border-radius: 23px !important;
+}
+
+.app-pill-input-dark {
+	background-color: #2a2a2a !important;
+	border-color: #2a2a2a !important;
+	border-radius: 23px !important;
+}
 </style>
