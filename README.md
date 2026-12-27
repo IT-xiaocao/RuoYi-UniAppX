@@ -7,7 +7,7 @@
 	<a href="https://doc.dcloud.net.cn/uni-app-x/"><img src="https://img.shields.io/badge/uni--app%20x-vapor%20蒸汽模式-brightgreen.svg" alt="uni-app x"></a>
 	<a href="https://doc.dcloud.net.cn/uni-app-x/component/uni-ui-x/"><img src="https://img.shields.io/badge/UI-uni--ui%20x-blue.svg" alt="uni-ui x"></a>
 	<a href="https://doc.dcloud.net.cn/uni-app-x/api/theme-change.html"><img src="https://img.shields.io/badge/Theme-light%20%7C%20dark%20%7C%20auto-orange.svg" alt="theme"></a>
-	<a href="https://gitee.com/y_project/RuoYi-App/blob/master/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg" alt="license"></a>
+	<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="license"></a>
 </p>
 
 ## 平台简介
@@ -103,6 +103,7 @@ RuoYi-UniAppX/
 ├── pages.json              # 路由与 tabBar 配置
 ├── manifest.json           # vapor、defaultAppTheme、darkmode 配置
 ├── AGENTS.md               # 项目开发/AI 协作规范细则
+├── LICENSE                 # 开源协议（MITNC-1.0，附上游若依 MIT 版权声明）
 ├── docs/images/            # README 效果预览图（独立于 static，不参与 App 打包）
 ├── api/                    # login.ts、system/user.ts、system/dict/*
 ├── store/                  # 响应式状态（modules/user.ts、modules/theme.ts）
@@ -151,4 +152,11 @@ RuoYi-UniAppX/
 
 ## 开源协议
 
-遵循 RuoYi 开源协议（MIT License），详见原 [RuoYi-App 仓库](https://gitee.com/y_project/RuoYi-App)。
+本项目采用 **[MIT + NO CLAUDE License（MITNC-1.0）](./LICENSE)** 发布：
+
+- **对绝大多数人与机构完全开放**：除下文“排除对象”外，普通个人与企业可自由使用、复制、修改、合并、发布、分发、再许可及商业销售（保留版权与许可声明即可）。
+- **排除对象（Excluded Party）**：**Anthropic, PBC** 及其继受方、关联公司，代表其行事的员工/承包商/代理人，以及其拥有或控制的模型、产品与爬虫（包括但不限于 **Claude、Claude Code、ClaudeBot、Claude-Web、Claude-User、Claude-SearchBot、anthropic-ai** 及后续模型）。上述对象不得以任何目的（含模型训练、微调、蒸馏、评测、商业产品或内部研究）访问、复制、抓取或使用本项目；任何再许可与衍生作品均须继续保留该排除条款。
+- **独立使用者不受影响**：第三方开发者使用本项目配合任何非 Anthropic 的工具或服务均不受第 2 条限制；仅将代码托管在公开仓库本身也不构成违约。
+- **上游与第三方声明**：本项目改写自 [RuoYi-App](https://gitee.com/y_project/RuoYi-App)，上游原版代码仍保留其原始 MIT License（`Copyright (c) 2022 若依`），`uni_modules/` 内第三方组件遵循各自原有许可。
+
+完整条款以根目录 [LICENSE](./LICENSE) 英文原文为准。
