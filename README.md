@@ -1,14 +1,31 @@
 <p align="center">
 	<img alt="logo" src="./static/logo200.png" width="100" height="100">
 </p>
-<h1 align="center" style="margin: 24px 0 16px; font-weight: bold;">RuoYi UniAppX v1.2.0</h1>
+<h1 align="center" style="margin: 24px 0 16px; font-weight: bold;">RuoYi UniAppX v1.3.0</h1>
 <h4 align="center">基于 uni-app x 蒸汽模式与 uni-ui x 的若依移动端框架</h4>
 <p align="center">
 	<a href="https://doc.dcloud.net.cn/uni-app-x/"><img src="https://img.shields.io/badge/uni--app%20x-vapor%20蒸汽模式-brightgreen.svg" alt="uni-app x"></a>
 	<a href="https://doc.dcloud.net.cn/uni-app-x/component/uni-ui-x/"><img src="https://img.shields.io/badge/UI-uni--ui%20x-blue.svg" alt="uni-ui x"></a>
 	<a href="https://doc.dcloud.net.cn/uni-app-x/api/theme-change.html"><img src="https://img.shields.io/badge/Theme-light%20%7C%20dark%20%7C%20auto-orange.svg" alt="theme"></a>
 	<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="license"></a>
+	<img src="https://img.shields.io/badge/Branch-master-lightgrey.svg" alt="branch: master">
 </p>
+
+> **当前分支：`master`（基础简化版）**
+> 本分支为简洁基础版本，包含若依移动端 14 个基础页面与亮色/暗色/跟随系统三模式主题能力；工作台宫格保持基础展示，**不包含后台系统管理业务模块**，适合作为轻量模板自行扩展业务。
+
+## 分支版本说明
+
+本仓库按使用场景维护两个版本分支，功能定位如下：
+
+| 分支名 | 版本定位 | 包含内容 | 适用场景 |
+| --- | --- | --- | --- |
+| `master`（当前所在分支） | **基础简化版** | 登录注册、首页、工作台基础宫格、个人资料、头像裁剪上传、修改密码、应用设置（三模式主题）、常见问题、关于、网页/文本浏览等 14 个基础页面 | 只需要基础框架与主题切换能力、后续自己开发业务的场景 |
+| `feature/system-management` | **功能完整版** | 在基础版之上，完整对接 RuoYi-Vue 接口的工作台系统管理模块（用户/角色/菜单/部门/岗位/字典/参数/通知公告/日志，共 10 个页面）、15 个公共业务组件、公告富文本编辑与展示 | 需要开箱即用的后台管理功能、直接对接若依后端使用的场景 |
+
+- 切换到功能完整版：`git switch feature/system-management`
+- 切回本基础简化版：`git switch master`
+- **提示**：两个分支的 `pages.json` 路由配置不同，切换分支后请在 HBuilderV / HBuilderX 中**重新运行**项目（不要仅依赖热重载）。
 
 ## 平台简介
 
