@@ -43,6 +43,10 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 | <img src="./docs/images/login-light.png" width="220" alt="登录亮色"> | <img src="./docs/images/login-dark.png" width="220" alt="登录暗色"> | <img src="./docs/images/home-light.png" width="220" alt="首页"> |
 | 工作台 | 我的 | 应用设置（微信式主题开关） |
 | <img src="./docs/images/work-light.png" width="220" alt="工作台"> | <img src="./docs/images/mine-light.png" width="220" alt="我的"> | <img src="./docs/images/setting-light.png" width="220" alt="应用设置"> |
+| 用户管理（系统管理） | 菜单管理（系统管理） | 用户编辑与分配（系统管理） |
+| <img src="./docs/images/manage-user-light.png" width="220" alt="用户管理"> | <img src="./docs/images/manage-menu-light.png" width="220" alt="菜单管理"> | <img src="./docs/images/manage-user-edit-light.png" width="220" alt="用户编辑与分配"> |
+
+> 注：第 3 行新增的 3 张“系统管理”效果预览图在两个分支 README 中同步展示，对应完整功能代码位于 `feature/system-management` 分支；`master` 基础简化版代码中不包含上述管理页面，此处仅作效果预览参考。
 
 ## 技术文档与资源
 
