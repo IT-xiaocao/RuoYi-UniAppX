@@ -1,0 +1,325 @@
+<template>
+	<view class="app-page dept-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入部门名称" @search="loadDepts" @reset="onReset">
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">显示 {{ visibleRows.length }} / 共 {{ allRows.length }} 个部门</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="expandAll"><text class="m-tool-btn-text">展开</text></view>
+				<view class="m-tool-btn" @click="collapseAll"><text class="m-tool-btn-text">收起</text></view>
+				<view class="m-tool-btn" @click="loadDepts"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="false"
+				:finished="true"
+				:empty="allRows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无部门数据"
+				@refresh="onPullRefresh"
+			>
+				<app-tree-list
+					v-model:expandedKeys="expandedKeys"
+					:rows="allRows"
+					id-key="deptId"
+					label-key="deptName"
+					show-right
+					show-detail
+					show-actions
+				>
+					<template #right="{ row }">
+						<app-dict-tag :value="row.status" :options="NORMAL_STATUS_OPTIONS"></app-dict-tag>
+					</template>
+					<template #detail="{ row }">
+						<view class="m-tree-detail-line">
+							<text class="m-tree-detail-main" max-lines="1" :style="{ color: isDark ? '#b5bcc6' : '#5c6b7c' }">{{ deptContactText(row) }}</text>
+							<text class="m-tree-detail-sort" :style="{ color: isDark ? '#8a94a6' : '#a0a6b1' }">排序 {{ row.orderNum }}</text>
+						</view>
+					</template>
+					<template #actions="{ row }">
+						<view v-if="canAdd || canEdit || canRemove" class="m-tree-actions-row">
+							<view v-if="canAdd" class="m-tree-act" @click.stop="openAddChild(row)">
+								<text class="m-tree-act-text m-act-green">新增下级</text>
+							</view>
+							<view v-if="canEdit" class="m-tree-act" @click.stop="openEdit(row)">
+								<text class="m-tree-act-text m-act-blue">编辑</text>
+							</view>
+							<view v-if="canRemove" class="m-tree-act" @click.stop="removeItem(row)">
+								<text class="m-tree-act-text m-act-red">删除</text>
+							</view>
+						</view>
+					</template>
+				</app-tree-list>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openTopAdd"><text class="m-bottom-add-text">+ 新增顶级部门</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改部门' : '新增部门'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field label="上级部门" required>
+					<app-tree-select v-model="formModel.parentId" :options="parentOptions" title="选择上级部门" placeholder="请选择上级部门"></app-tree-select>
+				</app-field>
+				<app-field v-model="formModel.deptName" name="deptName" label="部门名称" required :maxlength="30"></app-field>
+				<app-field v-model="formModel.orderNum" name="orderNum" label="显示排序" type="number" required placeholder="请输入排序号"></app-field>
+				<app-field v-model="formModel.leader" name="leader" label="负责人" :maxlength="20"></app-field>
+				<app-field v-model="formModel.phone" name="phone" label="联系电话" :maxlength="20"></app-field>
+				<app-field v-model="formModel.email" name="email" label="邮箱" :maxlength="50"></app-field>
+				<app-field label="部门状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { flattenVisibleTree, treeToLevelOptions, TreeLevelOption } from '@/utils/tree'
+	import { NORMAL_STATUS_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listDept, addDept, updateDept, delDept } from '@/api/system/dept'
+
+	const keyword = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:dept:add'))
+	const canEdit = computed(() => auth.hasPermi('system:dept:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:dept:remove'))
+
+	const allRows = ref<any[]>([])
+	const loading = ref(false)
+	const refreshing = ref(false)
+	const errorText = ref('')
+	const expandedKeys = ref<string[]>([])
+
+	const visibleRows = computed(() => flattenVisibleTree(allRows.value, 'deptId', expandedKeys.value))
+
+	const fetchDepts = async (pullDown = false) => {
+		if (loading.value) return
+		if (pullDown) {
+			refreshing.value = true
+		} else {
+			loading.value = true
+		}
+		errorText.value = ''
+		try {
+			const res = await listDept({ deptName: keyword.value.trim(), status: filterStatus.value })
+			const list = Array.isArray(res.data) ? res.data : []
+			allRows.value = list
+			if (keyword.value.trim() !== '' || filterStatus.value !== '') {
+				// 搜索/筛选时自动展开全部节点，避免匹配到的下级被折叠隐藏
+				expandedKeys.value = list.map((item: any) => String(item.deptId))
+			} else {
+				const map: Record<string, boolean> = {}
+				list.forEach((item: any) => { map[String(item.deptId)] = true })
+				const firstLevel: string[] = []
+				list.forEach((item: any) => {
+					if (!map[String(item.parentId)]) {
+						firstLevel.push(String(item.deptId))
+					}
+				})
+				expandedKeys.value = firstLevel
+			}
+		} catch (e) {
+			errorText.value = '加载失败，请检查网络或当前账号部门权限后重试'
+		} finally {
+			loading.value = false
+			refreshing.value = false
+		}
+	}
+
+	const loadDepts = () => fetchDepts(false)
+	const onPullRefresh = () => fetchDepts(true)
+	const onReset = () => {
+		filterStatus.value = ''
+		keyword.value = ''
+		fetchDepts(false)
+	}
+
+	const expandAll = () => {
+		expandedKeys.value = allRows.value.map((item) => String(item.deptId))
+	}
+	const collapseAll = () => {
+		expandedKeys.value = []
+	}
+	const deptContactText = (row: any): string => {
+		const leader = row.leader ? String(row.leader) : ''
+		const phone = row.phone ? String(row.phone) : ''
+		if (leader !== '' && phone !== '') return `${leader} · ${phone}`
+		if (leader !== '') return leader
+		if (phone !== '') return phone
+		return '暂无负责人及电话'
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const parentOptions = ref<TreeLevelOption[]>([])
+	const formModel = ref<Record<string, any>>({
+		deptId: '',
+		parentId: '' as string | number,
+		deptName: '',
+		orderNum: '1',
+		leader: '',
+		phone: '',
+		email: '',
+		status: '0'
+	})
+
+	const rules = {
+		deptName: { label: '部门名称', rules: [{ required: true, errorMessage: '部门名称不能为空' }] },
+		orderNum: { label: '显示排序', rules: [{ required: true, errorMessage: '显示排序不能为空' }] },
+		email: { label: '邮箱', rules: [{ format: 'email', errorMessage: '请输入正确的邮箱地址' }] }
+	}
+
+	const fillParentOptions = (list: any[], excludeId?: string | number) => {
+		parentOptions.value = [{ label: '顶级部门', value: 0, level: 0 }].concat(
+			treeToLevelOptions(list, 'deptId', 'deptName', 'parentId', 'children', excludeId)
+		)
+	}
+
+	const openTopAdd = () => {
+		fillParentOptions(allRows.value)
+		isEdit.value = false
+		formModel.value = { deptId: '', parentId: 0, deptName: '', orderNum: '1', leader: '', phone: '', email: '', status: '0' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openAddChild = (row: any) => {
+		fillParentOptions(allRows.value)
+		isEdit.value = false
+		formModel.value = { deptId: '', parentId: row.deptId, deptName: '', orderNum: '1', leader: '', phone: '', email: '', status: '0' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = (row: any) => {
+		// 列表已含全部字段，前端树直接排除自身及全部子部门防止循环，弹窗同步秒开
+		fillParentOptions(allRows.value, row.deptId)
+		isEdit.value = true
+		formModel.value = {
+			deptId: row.deptId,
+			parentId: row.parentId != null ? row.parentId : 0,
+			deptName: row.deptName || '',
+			orderNum: String(row.orderNum != null ? row.orderNum : 0),
+			leader: row.leader || '',
+			phone: row.phone || '',
+			email: row.email || '',
+			status: row.status != null ? String(row.status) : '0'
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		const parentId = formModel.value.parentId
+		if (parentId === '' || parentId === null || parentId === undefined) {
+			modal.msg('请选择上级部门')
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const payload: Record<string, any> = {
+				deptName: formModel.value.deptName.trim(),
+				parentId: Number(parentId),
+				orderNum: Number(formModel.value.orderNum) || 0,
+				leader: formModel.value.leader.trim(),
+				phone: formModel.value.phone.trim(),
+				email: formModel.value.email.trim(),
+				status: formModel.value.status
+			}
+			if (isEdit.value) {
+				payload.deptId = formModel.value.deptId
+			}
+			const req = isEdit.value ? updateDept(payload) : addDept(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				fetchDepts(false)
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const removeItem = (row: any) => {
+		modal.confirm('确定要删除部门“' + row.deptName + '”吗？（存在子部门或下属用户时后端会拦截）').then((ok) => {
+			if (!ok) return
+			delDept(row.deptId).then(() => {
+				modal.msgSuccess('删除成功')
+				fetchDepts(false)
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			fetchDepts(false)
+		}
+	})
+</script>
+
+<style>
+	.m-tree-detail-line {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 0px;
+	}
+
+	.m-tree-detail-main {
+		flex: 1;
+		font-size: 12px;
+		line-height: 18px;
+		color: #5c6b7c;
+		margin-right: 8px;
+	}
+
+	.m-tree-detail-sort {
+		font-size: 11px;
+		line-height: 18px;
+		color: #a0a6b1;
+		flex-shrink: 0;
+	}
+
+	.m-tree-actions-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.m-tree-act {
+		padding-top: 4px;
+		padding-bottom: 4px;
+		padding-left: 10px;
+		padding-right: 4px;
+		margin-left: 4px;
+	}
+
+	.m-tree-act-text {
+		font-size: 13px;
+		line-height: 20px;
+	}
+</style>

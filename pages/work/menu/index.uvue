@@ -1,0 +1,387 @@
+<template>
+	<view class="app-page menu-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入菜单名称" @search="loadMenus" @reset="onReset">
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">显示 {{ visibleRows.length }} / 共 {{ allRows.length }} 项</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="expandAll"><text class="m-tool-btn-text">展开</text></view>
+				<view class="m-tool-btn" @click="collapseAll"><text class="m-tool-btn-text">收起</text></view>
+				<view class="m-tool-btn" @click="loadMenus"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="false"
+				:finished="true"
+				:empty="allRows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无菜单数据"
+				@refresh="onPullRefresh"
+			>
+				<app-tree-list
+					v-model:expandedKeys="expandedKeys"
+					:rows="allRows"
+					id-key="menuId"
+					label-key="menuName"
+					icon-field="menuType"
+					show-badge
+					show-right
+					show-detail
+					show-actions
+				>
+					<template #badge="{ row }">
+						<view class="m-tree-badge-wrap">
+							<app-dict-tag :value="row.menuType" :options="MENU_TYPE_OPTIONS"></app-dict-tag>
+							<view v-if="row.menuType !== 'F' && row.visible !== '0'" class="m-tree-hidden-badge" :style="{ 'background-color': isDark ? '#332918' : '#fdf6ec' }">
+								<text class="m-tree-hidden-badge-text" :style="{ color: isDark ? '#ebb563' : '#d48806' }">隐藏</text>
+							</view>
+						</view>
+					</template>
+					<template #right="{ row }">
+						<app-dict-tag :value="row.status" :options="NORMAL_STATUS_OPTIONS"></app-dict-tag>
+					</template>
+					<template #detail="{ row }">
+						<view class="m-tree-detail-line">
+							<text class="m-tree-detail-main" max-lines="1" :style="{ color: isDark ? '#b5bcc6' : '#5c6b7c' }">{{ menuDetailText(row) }}</text>
+							<text class="m-tree-detail-sort" :style="{ color: isDark ? '#8a94a6' : '#a0a6b1' }">排序 {{ row.orderNum }}</text>
+						</view>
+					</template>
+					<template #actions="{ row }">
+						<view v-if="(canAdd && row.menuType !== 'F') || canEdit || canRemove" class="m-tree-actions-row">
+							<view v-if="canAdd && row.menuType !== 'F'" class="m-tree-act" @click.stop="openAdd(row)">
+								<text class="m-tree-act-text m-act-green">新增下级</text>
+							</view>
+							<view v-if="canEdit" class="m-tree-act" @click.stop="openEdit(row)">
+								<text class="m-tree-act-text m-act-blue">编辑</text>
+							</view>
+							<view v-if="canRemove" class="m-tree-act" @click.stop="removeItem(row)">
+								<text class="m-tree-act-text m-act-red">删除</text>
+							</view>
+						</view>
+					</template>
+				</app-tree-list>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openTopAdd"><text class="m-bottom-add-text">+ 新增顶级菜单</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改菜单' : '新增菜单'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field label="上级菜单">
+					<app-tree-select v-model="formModel.parentId" :options="parentOptions" title="选择上级菜单" placeholder="主类目（顶级）"></app-tree-select>
+				</app-field>
+				<app-field label="菜单类型" required>
+					<app-picker v-model="formModel.menuType" :options="MENU_TYPE_OPTIONS" placeholder="请选择类型"></app-picker>
+				</app-field>
+				<app-field v-model="formModel.menuName" name="menuName" label="菜单名称" required :maxlength="50"></app-field>
+				<app-field v-model="formModel.orderNum" name="orderNum" label="显示排序" type="number" required placeholder="请输入排序号"></app-field>
+				<app-field v-if="formModel.menuType !== 'F'" v-model="formModel.path" name="path" label="路由地址" required placeholder="如 system 或 user" :maxlength="200"></app-field>
+				<app-field v-if="formModel.menuType === 'C'" v-model="formModel.component" name="component" label="组件路径" placeholder="如 system/user/index" :maxlength="255"></app-field>
+				<app-field v-if="formModel.menuType !== 'M'" v-model="formModel.perms" name="perms" label="权限标识" placeholder="如 system:user:list" :maxlength="100"></app-field>
+				<app-field v-if="formModel.menuType !== 'F'" label="显示状态">
+					<app-picker v-model="formModel.visible" :options="VISIBLE_OPTIONS" placeholder="请选择"></app-picker>
+				</app-field>
+				<app-field label="菜单状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { flattenVisibleTree, treeToLevelOptions, TreeLevelOption } from '@/utils/tree'
+	import { MENU_TYPE_OPTIONS, NORMAL_STATUS_OPTIONS, PickerOption, VISIBLE_OPTIONS } from '@/utils/dict'
+	import { listMenu, addMenu, updateMenu, delMenu } from '@/api/system/menu'
+
+	const keyword = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:menu:add'))
+	const canEdit = computed(() => auth.hasPermi('system:menu:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:menu:remove'))
+
+	const allRows = ref<any[]>([])
+	const loading = ref(false)
+	const refreshing = ref(false)
+	const errorText = ref('')
+	const expandedKeys = ref<string[]>([])
+
+	const visibleRows = computed(() => flattenVisibleTree(allRows.value, 'menuId', expandedKeys.value))
+
+	const menuDetailText = (row: any): string => {
+		const path = row.path ? String(row.path) : ''
+		const perms = row.perms ? String(row.perms) : ''
+		if (row.menuType === 'F') return perms !== '' ? perms : '-'
+		if (path !== '' && perms !== '') return `${path} · ${perms}`
+		if (path !== '') return path
+		if (perms !== '') return perms
+		return '-'
+	}
+
+	const fetchMenus = async (pullDown = false) => {
+		if (loading.value) return
+		if (pullDown) {
+			refreshing.value = true
+		} else {
+			loading.value = true
+		}
+		errorText.value = ''
+		try {
+			const res = await listMenu({ menuName: keyword.value.trim(), status: filterStatus.value })
+			const list = Array.isArray(res.data) ? res.data : []
+			allRows.value = list
+			if (keyword.value.trim() !== '' || filterStatus.value !== '') {
+				// 搜索/筛选时自动展开全部节点，避免匹配到的下级被折叠隐藏
+				expandedKeys.value = list.map((item: any) => String(item.menuId))
+			} else {
+				// 默认展开第一级节点，兼顾概览与层级
+				const levelZeroKeys: string[] = []
+				const map: Record<string, boolean> = {}
+				list.forEach((item: any) => { map[String(item.menuId)] = true })
+				list.forEach((item: any) => {
+					if (!map[String(item.parentId)]) {
+						levelZeroKeys.push(String(item.menuId))
+					}
+				})
+				expandedKeys.value = levelZeroKeys
+			}
+		} catch (e) {
+			errorText.value = '加载失败，请检查网络或当前账号菜单权限后重试'
+		} finally {
+			loading.value = false
+			refreshing.value = false
+		}
+	}
+
+	const loadMenus = () => fetchMenus(false)
+	const onPullRefresh = () => fetchMenus(true)
+	const onReset = () => {
+		filterStatus.value = ''
+		keyword.value = ''
+		fetchMenus(false)
+	}
+
+	const expandAll = () => {
+		expandedKeys.value = allRows.value.map((item) => String(item.menuId))
+	}
+	const collapseAll = () => {
+		expandedKeys.value = []
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const parentOptions = ref<TreeLevelOption[]>([{ label: '主类目（顶级）', value: 0, level: 0 }])
+	const baseMenuData = ref<Record<string, any>>({})
+	const formModel = ref<Record<string, any>>({
+		menuId: '',
+		parentId: 0 as string | number,
+		menuType: 'C',
+		menuName: '',
+		orderNum: '1',
+		path: '',
+		component: '',
+		perms: '',
+		visible: '0',
+		status: '0'
+	})
+
+	const rules = {
+		menuName: { label: '菜单名称', rules: [{ required: true, errorMessage: '菜单名称不能为空' }] },
+		orderNum: { label: '显示排序', rules: [{ required: true, errorMessage: '显示排序不能为空' }] }
+	}
+
+	const buildParentOptions = (excludeId?: string | number) => {
+		parentOptions.value = [{ label: '主类目（顶级）', value: 0, level: 0 }].concat(
+			treeToLevelOptions(allRows.value, 'menuId', 'menuName', 'parentId', 'children', excludeId)
+		)
+	}
+
+	const openTopAdd = () => {
+		buildParentOptions()
+		baseMenuData.value = {}
+		isEdit.value = false
+		formModel.value = { menuId: '', parentId: 0, menuType: 'C', menuName: '', orderNum: '1', path: '', component: '', perms: '', visible: '0', status: '0' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openAdd = (row: any) => {
+		buildParentOptions()
+		baseMenuData.value = {}
+		isEdit.value = false
+		const childType = row.menuType === 'M' ? 'C' : 'F'
+		formModel.value = {
+			menuId: '',
+			parentId: row.menuId,
+			menuType: childType,
+			menuName: '',
+			orderNum: '1',
+			path: '',
+			component: '',
+			perms: '',
+			visible: '0',
+			status: '0'
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = (row: any) => {
+		// 菜单列表接口已返回完整字段，直接同步打开弹窗，无需先请求详情接口
+		buildParentOptions(row.menuId)
+		baseMenuData.value = row
+		isEdit.value = true
+		formModel.value = {
+			menuId: row.menuId,
+			parentId: row.parentId != null ? row.parentId : 0,
+			menuType: row.menuType || 'M',
+			menuName: row.menuName || '',
+			orderNum: String(row.orderNum != null ? row.orderNum : 0),
+			path: row.path || '',
+			component: row.component || '',
+			perms: row.perms || '',
+			visible: row.visible != null ? String(row.visible) : '0',
+			status: row.status != null ? String(row.status) : '0'
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		if (formModel.value.menuType !== 'F' && String(formModel.value.path || '').trim() === '') {
+			modal.msg('请输入路由地址')
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const type = formModel.value.menuType
+			const payload: Record<string, any> = {
+				...baseMenuData.value,
+				parentId: Number(formModel.value.parentId) || 0,
+				menuType: type,
+				menuName: formModel.value.menuName.trim(),
+				orderNum: Number(formModel.value.orderNum) || 0,
+				path: type === 'F' ? '' : String(formModel.value.path || '').trim(),
+				component: type === 'C' ? String(formModel.value.component || '').trim() : '',
+				perms: type === 'M' ? '' : String(formModel.value.perms || '').trim(),
+				visible: type === 'F' ? '0' : formModel.value.visible,
+				status: formModel.value.status
+			}
+			if (payload.isFrame === undefined || payload.isFrame === null) {
+				payload.isFrame = '1'
+			}
+			if (isEdit.value) {
+				payload.menuId = formModel.value.menuId
+			}
+			const req = isEdit.value ? updateMenu(payload) : addMenu(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				fetchMenus(false)
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const removeItem = (row: any) => {
+		modal.confirm('确定要删除菜单“' + row.menuName + '”吗？').then((ok) => {
+			if (!ok) return
+			delMenu(row.menuId).then(() => {
+				modal.msgSuccess('删除成功')
+				fetchMenus(false)
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			fetchMenus(false)
+		}
+	})
+</script>
+
+<style>
+	.m-tree-badge-wrap {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.m-tree-hidden-badge {
+		margin-left: 4px;
+		padding: 1px 7px;
+		border-radius: 10px;
+		background-color: #fdf6ec;
+	}
+
+	.m-tree-hidden-badge-text {
+		font-size: 11px;
+		line-height: 18px;
+		color: #d48806;
+	}
+
+	.m-tree-detail-line {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 0px;
+	}
+
+	.m-tree-detail-main {
+		flex: 1;
+		font-size: 12px;
+		line-height: 18px;
+		color: #5c6b7c;
+		margin-right: 8px;
+	}
+
+	.m-tree-detail-sort {
+		font-size: 11px;
+		line-height: 18px;
+		color: #a0a6b1;
+		flex-shrink: 0;
+	}
+
+	.m-tree-actions-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.m-tree-act {
+		padding-top: 4px;
+		padding-bottom: 4px;
+		padding-left: 10px;
+		padding-right: 4px;
+		margin-left: 4px;
+	}
+
+	.m-tree-act-text {
+		font-size: 13px;
+		line-height: 20px;
+	}
+</style>

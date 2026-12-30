@@ -1,0 +1,203 @@
+<template>
+	<view class="app-page dict-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入字典名称" @search="onSearch" @reset="onReset">
+			<app-field v-model="filterType" label="字典类型" label-width="66px" placeholder="请输入字典类型键" @confirm="onSearch"></app-field>
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 个字典类型</text>
+			<view class="m-toolbar-right">
+				<view v-if="canRemove" class="m-tool-btn" @click="refreshCache"><text class="m-tool-btn-text">刷新缓存</text></view>
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无字典类型"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.dictId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.dictName }}</text>
+						</view>
+						<app-dict-tag :value="item.status" :options="NORMAL_STATUS_OPTIONS"></app-dict-tag>
+					</view>
+					<view class="m-row"><text class="m-label">字典类型</text><text class="m-value">{{ item.dictType }}</text></view>
+					<view class="m-row"><text class="m-label">备注</text><text class="m-value">{{ item.remark || '无' }}</text></view>
+					<view class="m-row"><text class="m-label">创建时间</text><text class="m-value">{{ item.createTime || '-' }}</text></view>
+					<view class="m-actions">
+						<view class="m-act-btn" @click="goDictData(item)"><text class="m-act-text m-act-green">字典数据</text></view>
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑</text></view>
+						<view v-if="canRemove" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增字典类型</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改字典类型' : '新增字典类型'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.dictName" name="dictName" label="字典名称" required :maxlength="100"></app-field>
+				<app-field v-model="formModel.dictType" name="dictType" label="字典类型" required placeholder="如 sys_common_status" :maxlength="100"></app-field>
+				<app-field label="状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+				<app-field v-model="formModel.remark" label="备注" type="textarea" placeholder="请输入备注内容"></app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { PAGE_PATHS } from '@/utils/constant'
+	import { useCrudPage } from '@/utils/crud'
+	import { clearDictCache, NORMAL_STATUS_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listType, addType, updateType, delType, refreshCache as refreshDictCacheApi } from '@/api/system/dict/type'
+
+	const keyword = ref('')
+	const filterType = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:dict:add'))
+	const canEdit = computed(() => auth.hasPermi('system:dict:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:dict:remove'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listType,
+		buildParams: () => ({
+			dictName: keyword.value.trim(),
+			dictType: filterType.value.trim(),
+			status: filterStatus.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterType.value = ''
+		filterStatus.value = ''
+		refresh(false)
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const formModel = ref<Record<string, any>>({
+		dictId: '',
+		dictName: '',
+		dictType: '',
+		status: '0',
+		remark: ''
+	})
+
+	const rules = {
+		dictName: { label: '字典名称', rules: [{ required: true, errorMessage: '字典名称不能为空' }] },
+		dictType: {
+			label: '字典类型',
+			rules: [
+				{ required: true, errorMessage: '字典类型不能为空' },
+				{ pattern: '^[a-z][a-z0-9_]*$', errorMessage: '须以小写字母开头，仅含小写字母、数字、下划线' }
+			]
+		}
+	}
+
+	const openAdd = () => {
+		isEdit.value = false
+		formModel.value = { dictId: '', dictName: '', dictType: '', status: '0', remark: '' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = (item: any) => {
+		isEdit.value = true
+		formModel.value = {
+			dictId: item.dictId,
+			dictName: item.dictName || '',
+			dictType: item.dictType || '',
+			status: item.status != null ? String(item.status) : '0',
+			remark: item.remark || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const payload: Record<string, any> = {
+				dictName: formModel.value.dictName.trim(),
+				dictType: formModel.value.dictType.trim(),
+				status: formModel.value.status,
+				remark: formModel.value.remark
+			}
+			if (isEdit.value) {
+				payload.dictId = formModel.value.dictId
+			}
+			const req = isEdit.value ? updateType(payload) : addType(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				clearDictCache()
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				reloadCurrent()
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const goDictData = (item: any) => {
+		tab.navigateTo(`${PAGE_PATHS.DICT_DATA}?dictType=${encodeURIComponent(String(item.dictType))}`)
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除字典“' + item.dictName + '”吗？').then((ok) => {
+			if (!ok) return
+			delType(item.dictId).then(() => {
+				clearDictCache()
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	const refreshCache = () => {
+		refreshDictCacheApi().then(() => {
+			clearDictCache()
+			modal.msgSuccess('字典缓存已刷新')
+		}).catch(() => {})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>

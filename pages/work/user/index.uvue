@@ -1,0 +1,426 @@
+<template>
+	<view class="app-page user-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入登录账号" @search="onSearch" @reset="onReset">
+			<app-field v-model="filterPhone" label="手机号码" label-width="66px" placeholder="请输入手机号码" type="number" :maxlength="11" @confirm="onSearch"></app-field>
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 个用户</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无用户数据"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.userId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.nickName }}</text>
+							<text class="m-card-sub">@{{ item.userName }}</text>
+						</view>
+						<app-status-switch
+							:checked="item.status === '0'"
+							:disabled="!canEdit || Number(item.userId) === 1"
+							:confirm-text="'确认要' + (item.status === '0' ? '停用' : '启用') + '用户“' + item.nickName + '”吗？'"
+							@change="toggleStatus(item)"
+						></app-status-switch>
+					</view>
+					<view class="m-row"><text class="m-label">归属部门</text><text class="m-value">{{ deptNameOf(item) }}</text></view>
+					<view class="m-row"><text class="m-label">手机号码</text><text class="m-value">{{ item.phonenumber || '-' }}</text></view>
+					<view class="m-row"><text class="m-label">创建时间</text><text class="m-value">{{ item.createTime || '-' }}</text></view>
+					<view v-if="canEdit || canRemove || canResetPwd" class="m-actions">
+						<view v-if="canResetPwd && Number(item.userId) !== 1" class="m-act-btn" @click="openResetPwd(item)"><text class="m-act-text m-act-orange">重置密码</text></view>
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑</text></view>
+						<view v-if="canRemove && Number(item.userId) !== 1 && String(item.userId) !== String(currentUserId)" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增用户</text></view>
+		</view>
+
+		<!-- 新增 / 编辑用户弹层 -->
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改用户' : '新增用户'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.userName" name="userName" label="登录账号" required :maxlength="20"></app-field>
+				<app-field v-if="!isEdit" v-model="formModel.password" name="password" label="登录密码" type="password" required placeholder="6-20位登录密码" :maxlength="20"></app-field>
+				<app-field v-model="formModel.nickName" name="nickName" label="用户昵称" required :maxlength="30"></app-field>
+				<app-field label="归属部门" required>
+					<app-tree-select v-model="formModel.deptId" :options="deptOptions" title="选择归属部门" placeholder="请选择归属部门"></app-tree-select>
+				</app-field>
+				<app-field v-model="formModel.phonenumber" name="phonenumber" label="手机号码" type="number" :maxlength="11"></app-field>
+				<app-field v-model="formModel.email" name="email" label="邮箱" :maxlength="50"></app-field>
+				<view class="m-form-top-row">
+					<text class="m-form-top-label">性别</text>
+					<view class="m-form-top-body">
+						<app-tag-select v-model="formModel.sex" :options="sexOptions"></app-tag-select>
+					</view>
+				</view>
+				<view class="m-form-top-row">
+					<text class="m-form-top-label">角色分配</text>
+					<view class="m-form-top-body">
+						<app-tag-select v-model="formModel.roleIds" :options="roleOptions" multiple empty-text="暂无可分配角色"></app-tag-select>
+						<view v-if="optionsLoading" class="user-opt-tip"><text class="user-opt-tip-text">角色/岗位选项后台加载中...</text></view>
+						<view v-if="optionsLoadFailed" class="user-opt-tip" @click="reloadFormOptions()"><text class="user-opt-retry-text">部分选项加载失败，点此重新加载</text></view>
+					</view>
+				</view>
+				<view class="m-form-top-row">
+					<text class="m-form-top-label">岗位分配</text>
+					<view class="m-form-top-body">
+						<app-tag-select v-model="formModel.postIds" :options="postOptions" multiple empty-text="暂无可分配岗位"></app-tag-select>
+					</view>
+				</view>
+				<app-field label="用户状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+				<app-field v-model="formModel.remark" label="备注" type="textarea" placeholder="请输入备注"></app-field>
+			</app-form>
+		</app-form-sheet>
+
+		<!-- 重置密码弹层 -->
+		<app-form-sheet v-model="pwdSheetVisible" :title="'重置密码：' + pwdTargetName" :submitting="submittingPwd" @submit="submitResetPwd">
+			<app-form ref="pwdFormRef" v-model="pwdForm" :rules="pwdRules">
+				<app-field v-model="pwdForm.password" name="password" label="新密码" type="password" required placeholder="请输入6-20位新密码" :maxlength="20"></app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { userState } from '@/store/modules/user'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { NORMAL_STATUS_OPTIONS, PickerOption } from '@/utils/dict'
+	import { treeToLevelOptions, TreeLevelOption } from '@/utils/tree'
+	import { listUser, getUser, addUser, updateUser, delUser, resetUserPwd, changeUserStatus, userDeptTree } from '@/api/system/user'
+
+	const currentUserId = computed(() => userState.id)
+	const keyword = ref('')
+	const filterPhone = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+	const sexOptions = [
+		{ label: '男', value: '0' },
+		{ label: '女', value: '1' }
+	]
+
+	const canAdd = computed(() => auth.hasPermi('system:user:add'))
+	const canEdit = computed(() => auth.hasPermi('system:user:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:user:remove'))
+	const canResetPwd = computed(() => auth.hasPermi('system:user:resetPwd'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listUser,
+		buildParams: () => ({
+			userName: keyword.value.trim(),
+			phonenumber: filterPhone.value.trim(),
+			status: filterStatus.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterPhone.value = ''
+		filterStatus.value = ''
+		refresh(false)
+	}
+
+	const deptNameOf = (item: any): string => {
+		if (item.dept != null && item.dept.deptName) {
+			return String(item.dept.deptName)
+		}
+		return '-'
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const optionsLoading = ref(false)
+	const optionsLoadFailed = ref(false)
+	let loadSeq = 0
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const deptOptions = ref<TreeLevelOption[]>([])
+	const roleOptions = ref<PickerOption[]>([])
+	const postOptions = ref<PickerOption[]>([])
+	const formModel = ref<Record<string, any>>({
+		userId: '',
+		userName: '',
+		password: '',
+		nickName: '',
+		deptId: '' as string | number,
+		phonenumber: '',
+		email: '',
+		sex: '0',
+		status: '0',
+		roleIds: [] as Array<string | number>,
+		postIds: [] as Array<string | number>,
+		remark: ''
+	})
+
+	const rules = {
+		userName: {
+			label: '登录账号',
+			rules: [
+				{ required: true, errorMessage: '登录账号不能为空' },
+				{ minLength: 2, maxLength: 20, errorMessage: '账号长度在 2 到 20 个字符' }
+			]
+		},
+		password: {
+			label: '登录密码',
+			rules: [
+				{ required: true, errorMessage: '登录密码不能为空' },
+				{ minLength: 6, maxLength: 20, errorMessage: '长度在 6 到 20 个字符' }
+			]
+		},
+		nickName: { label: '用户昵称', rules: [{ required: true, errorMessage: '用户昵称不能为空' }] },
+		phonenumber: { label: '手机号码', rules: [{ pattern: '^1[3-9]\\d{9}$', errorMessage: '请输入正确的手机号码' }] },
+		email: { label: '邮箱', rules: [{ format: 'email', errorMessage: '请输入正确的邮箱地址' }] }
+	}
+
+	// 后台静默加载弹窗选项：弹窗已经先打开，绝不因接口慢/失败而卡住或弹不出来
+	const loadFormOptions = (userId: string | number) => {
+		const seq = ++loadSeq
+		optionsLoading.value = true
+		optionsLoadFailed.value = false
+		const infoTask = getUser(userId).then((r) => r).catch(() => null)
+		const treeTask = userDeptTree().then((r) => r).catch(() => null)
+		infoTask.then(async (infoRes: any) => {
+			const treeRes: any = await treeTask
+			if (seq !== loadSeq || !sheetVisible.value) {
+				return
+			}
+			if (treeRes != null && Array.isArray(treeRes.data)) {
+				deptOptions.value = treeToLevelOptions(treeRes.data, 'id', 'label', 'parentId', 'children')
+			}
+			if (infoRes != null) {
+				const roles = Array.isArray(infoRes.roles) ? infoRes.roles : []
+				const posts = Array.isArray(infoRes.posts) ? infoRes.posts : []
+				roleOptions.value = roles.map((r: any) => ({ label: r.roleName, value: r.roleId }))
+				postOptions.value = posts.map((p: any) => ({ label: p.postName, value: p.postId }))
+				if (isEdit.value && userId !== '') {
+					const data = infoRes.data || {}
+					formModel.value.roleIds = Array.isArray(infoRes.roleIds) ? infoRes.roleIds.slice() : []
+					formModel.value.postIds = Array.isArray(infoRes.postIds) ? infoRes.postIds.slice() : []
+					if (data.deptId != null) {
+						formModel.value.deptId = data.deptId
+					}
+					formModel.value.nickName = data.nickName || formModel.value.nickName
+					formModel.value.phonenumber = data.phonenumber || formModel.value.phonenumber
+					formModel.value.email = data.email || ''
+					formModel.value.sex = data.sex != null ? String(data.sex) : formModel.value.sex
+					formModel.value.remark = data.remark || ''
+				}
+			}
+			optionsLoadFailed.value = infoRes == null || treeRes == null
+			optionsLoading.value = false
+		})
+	}
+
+	const reloadFormOptions = () => {
+		if (optionsLoading.value) {
+			return
+		}
+		loadFormOptions(isEdit.value ? formModel.value.userId : '')
+	}
+
+	const openAdd = () => {
+		isEdit.value = false
+		formModel.value = {
+			userId: '',
+			userName: '',
+			password: '',
+			nickName: '',
+			deptId: '',
+			phonenumber: '',
+			email: '',
+			sex: '0',
+			status: '0',
+			roleIds: [],
+			postIds: [],
+			remark: ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+		loadFormOptions('')
+	}
+
+	const openEdit = (item: any) => {
+		isEdit.value = true
+		// 先用列表已有数据立即填充表单打开弹窗，后台再补齐 roleIds / postIds
+		formModel.value = {
+			userId: item.userId,
+			userName: item.userName || '',
+			password: '',
+			nickName: item.nickName || '',
+			deptId: item.deptId != null ? item.deptId : '',
+			phonenumber: item.phonenumber || '',
+			email: item.email || '',
+			sex: item.sex != null ? String(item.sex) : '0',
+			status: item.status != null ? String(item.status) : '0',
+			roleIds: [],
+			postIds: [],
+			remark: item.remark || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+		loadFormOptions(item.userId)
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		if (optionsLoading.value) {
+			modal.msg('角色/岗位数据正在后台加载，请稍候再保存')
+			return
+		}
+		if (optionsLoadFailed.value) {
+			modal.msg('角色/岗位选项未加载成功，请先点击“重新加载”再保存，避免清空原有权限')
+			return
+		}
+		const deptId = formModel.value.deptId
+		if (deptId === '' || deptId === null || deptId === undefined) {
+			modal.msg('请选择归属部门')
+			return
+		}
+		if (formModel.value.roleIds.length === 0) {
+			modal.msg('请至少为该用户分配一个角色')
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const payload: Record<string, any> = {
+				userName: formModel.value.userName.trim(),
+				nickName: formModel.value.nickName.trim(),
+				deptId: deptId,
+				phonenumber: formModel.value.phonenumber.trim(),
+				email: formModel.value.email.trim(),
+				sex: formModel.value.sex,
+				status: formModel.value.status,
+				roleIds: formModel.value.roleIds.map((id: string | number) => Number(id)),
+				postIds: formModel.value.postIds.map((id: string | number) => Number(id)),
+				remark: formModel.value.remark
+			}
+			if (isEdit.value) {
+				payload.userId = formModel.value.userId
+			} else {
+				payload.password = formModel.value.password
+			}
+			const req = isEdit.value ? updateUser(payload) : addUser(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				reloadCurrent()
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const toggleStatus = (item: any) => {
+		if (!canEdit.value || Number(item.userId) === 1) {
+			return
+		}
+		const nextStatus = item.status === '0' ? '1' : '0'
+		changeUserStatus(item.userId, nextStatus).then(() => {
+			item.status = nextStatus
+			modal.msgSuccess('状态修改成功')
+		}).catch(() => {})
+	}
+
+	const pwdSheetVisible = ref(false)
+	const submittingPwd = ref(false)
+	const pwdFormRef = ref<any>(null)
+	const pwdTargetId = ref<string | number>('')
+	const pwdTargetName = ref('')
+	const pwdForm = ref({ password: '' })
+	const pwdRules = {
+		password: {
+			label: '新密码',
+			rules: [
+				{ required: true, errorMessage: '新密码不能为空' },
+				{ minLength: 6, maxLength: 20, errorMessage: '长度在 6 到 20 个字符' }
+			]
+		}
+	}
+
+	const openResetPwd = (item: any) => {
+		pwdTargetId.value = item.userId
+		pwdTargetName.value = item.userName
+		pwdForm.value = { password: '' }
+		pwdSheetVisible.value = true
+		nextTick(() => pwdFormRef.value?.setRules(pwdRules))
+	}
+
+	const submitResetPwd = () => {
+		if (submittingPwd.value || pwdFormRef.value == null) {
+			return
+		}
+		pwdFormRef.value.validate().then(() => {
+			submittingPwd.value = true
+			resetUserPwd(pwdTargetId.value, pwdForm.value.password).then(() => {
+				pwdSheetVisible.value = false
+				modal.msgSuccess('密码重置成功')
+			}).catch(() => {}).finally(() => {
+				submittingPwd.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除用户“' + item.nickName + '”吗？').then((ok) => {
+			if (!ok) return
+			delUser(item.userId).then(() => {
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>
+
+<style>
+	.user-opt-tip {
+		margin-top: 2px;
+	}
+
+	.user-opt-tip-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #909399;
+	}
+
+	.user-opt-retry-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #3c96f3;
+	}
+</style>

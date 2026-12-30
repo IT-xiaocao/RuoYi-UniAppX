@@ -1,0 +1,342 @@
+<template>
+	<view class="app-page role-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入角色名称" @search="onSearch" @reset="onReset">
+			<app-field v-model="filterKey" label="权限字符" label-width="66px" placeholder="请输入权限字符" @confirm="onSearch"></app-field>
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 个角色</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无角色数据"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.roleId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.roleName }}</text>
+							<view v-if="isAdminRole(item)" class="m-tag-inline"><app-dict-tag value="内置" tag-type="info"></app-dict-tag></view>
+						</view>
+						<app-status-switch
+							:checked="item.status === '0'"
+							:disabled="!canEdit || isAdminRole(item)"
+							:confirm-text="'确认要' + (item.status === '0' ? '停用' : '启用') + '角色“' + item.roleName + '”吗？'"
+							@change="toggleStatus(item)"
+						></app-status-switch>
+					</view>
+					<view class="m-row"><text class="m-label">权限字符</text><text class="m-value">{{ item.roleKey }}</text></view>
+					<view class="m-row"><text class="m-label">显示顺序</text><text class="m-value">{{ item.roleSort }}</text></view>
+					<view class="m-row"><text class="m-label">数据范围</text><text class="m-value">{{ scopeText(item.dataScope) }}</text></view>
+					<view class="m-row"><text class="m-label">创建时间</text><text class="m-value">{{ item.createTime || '-' }}</text></view>
+					<view v-if="!isAdminRole(item) && (canEdit || canRemove)" class="m-actions">
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑与授权</text></view>
+						<view v-if="canRemove" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增角色</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改角色' : '新增角色'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.roleName" name="roleName" label="角色名称" required :maxlength="30"></app-field>
+				<app-field v-model="formModel.roleKey" name="roleKey" label="权限字符" required placeholder="如 common 或 system:admin" :maxlength="50"></app-field>
+				<app-field v-model="formModel.roleSort" name="roleSort" label="显示顺序" type="number" required placeholder="请输入排序号"></app-field>
+				<app-field label="角色状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+				<app-field label="数据范围">
+					<app-picker v-model="formModel.dataScope" :options="DATA_SCOPE_OPTIONS" placeholder="请选择数据范围"></app-picker>
+				</app-field>
+				<view v-if="isEdit && formModel.dataScope === '2'" class="m-form-top-row">
+					<text class="m-form-top-label">数据部门</text>
+					<view class="m-form-top-body">
+						<app-check-tree v-model="formModel.deptIds" :tree-data="deptTreeData"></app-check-tree>
+					</view>
+				</view>
+				<view class="m-form-top-row">
+					<text class="m-form-top-label">菜单权限</text>
+					<view class="m-form-top-body">
+						<view v-if="treeLoading" class="role-tree-loading"><text class="role-tree-loading-text">权限数据后台加载中，可先填写其他信息...</text></view>
+						<view v-if="menuLoadFailed" class="role-tree-loading" @click="retryTreeLoad"><text class="role-tree-retry-text">权限数据加载失败，点此重新加载（加载成功前不可保存以防清空权限）</text></view>
+						<app-check-tree v-model="formModel.menuIds" :tree-data="menuTreeData"></app-check-tree>
+					</view>
+				</view>
+				<app-field v-model="formModel.remark" label="备注" type="textarea" placeholder="请输入备注内容"></app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { DATA_SCOPE_OPTIONS, NORMAL_STATUS_OPTIONS, optionLabel, PickerOption } from '@/utils/dict'
+	import { listRole, getRole, addRole, updateRole, delRole, changeRoleStatus, updateRoleDataScope, roleMenuTreeselect, menuTreeselect, roleDeptTreeselect } from '@/api/system/role'
+
+	const keyword = ref('')
+	const filterKey = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:role:add'))
+	const canEdit = computed(() => auth.hasPermi('system:role:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:role:remove'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listRole,
+		buildParams: () => ({
+			roleName: keyword.value.trim(),
+			roleKey: filterKey.value.trim(),
+			status: filterStatus.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterKey.value = ''
+		filterStatus.value = ''
+		refresh(false)
+	}
+
+	const scopeText = (scope: any) => optionLabel(DATA_SCOPE_OPTIONS, scope) || '-'
+	const isAdminRole = (item: any) => Number(item.roleId) === 1 || item.admin === true
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const treeLoading = ref(false)
+	const menuLoadFailed = ref(false)
+	let lastRoleId: string | number = 0
+	let lastIsEditMode = false
+	let treeLoadSeq = 0
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const menuTreeData = ref<any[]>([])
+	const deptTreeData = ref<any[]>([])
+	const baseRoleData = ref<Record<string, any>>({})
+	const formModel = ref<Record<string, any>>({
+		roleId: '',
+		roleName: '',
+		roleKey: '',
+		roleSort: '1',
+		status: '0',
+		dataScope: '1',
+		menuIds: [] as Array<string | number>,
+		deptIds: [] as Array<string | number>,
+		remark: ''
+	})
+
+	const rules = {
+		roleName: { label: '角色名称', rules: [{ required: true, errorMessage: '角色名称不能为空' }] },
+		roleKey: { label: '权限字符', rules: [{ required: true, errorMessage: '权限字符不能为空' }] },
+		roleSort: { label: '显示顺序', rules: [{ required: true, errorMessage: '显示顺序不能为空' }] }
+	}
+
+	// 后台并行拉取权限树与详情，不阻塞弹窗打开；用序号防止连续点开不同行时数据串台
+	const loadRoleTrees = (roleId: string | number, isEditMode: boolean) => {
+		const seq = ++treeLoadSeq
+		lastRoleId = roleId
+		lastIsEditMode = isEditMode
+		treeLoading.value = true
+		menuLoadFailed.value = false
+		const menuTask = (isEditMode ? roleMenuTreeselect(roleId) : menuTreeselect()).then((r) => r).catch(() => null)
+		const deptTask = (isEditMode ? roleDeptTreeselect(roleId) : Promise.resolve(null)).then((r: any) => r).catch(() => null)
+		const infoTask = isEditMode ? getRole(roleId).then((r) => r).catch(() => null) : Promise.resolve(null)
+
+		menuTask.then(async (menuRes: any) => {
+			const deptRes: any = await deptTask
+			const infoRes: any = await infoTask
+			if (seq !== treeLoadSeq || !sheetVisible.value) {
+				return
+			}
+			if (menuRes != null) {
+				menuTreeData.value = isEditMode ? (Array.isArray(menuRes.menus) ? menuRes.menus : []) : (Array.isArray(menuRes.data) ? menuRes.data : [])
+				if (isEditMode && Array.isArray(menuRes.checkedKeys)) {
+					formModel.value.menuIds = menuRes.checkedKeys.slice()
+				}
+			} else {
+				menuLoadFailed.value = true
+			}
+			if (deptRes != null) {
+				deptTreeData.value = Array.isArray(deptRes.depts) ? deptRes.depts : []
+				if (Array.isArray(deptRes.checkedKeys)) {
+					formModel.value.deptIds = deptRes.checkedKeys.slice()
+				}
+			}
+			if (infoRes != null && infoRes.data != null) {
+				const data = infoRes.data
+				baseRoleData.value = data
+				formModel.value.roleSort = String(data.roleSort != null ? data.roleSort : formModel.value.roleSort)
+				formModel.value.dataScope = data.dataScope != null ? String(data.dataScope) : formModel.value.dataScope
+			}
+			treeLoading.value = false
+		})
+	}
+
+	const openAdd = () => {
+		baseRoleData.value = {}
+		menuTreeData.value = []
+		deptTreeData.value = []
+		isEdit.value = false
+		formModel.value = {
+			roleId: '',
+			roleName: '',
+			roleKey: '',
+			roleSort: '1',
+			status: '0',
+			dataScope: '1',
+			menuIds: [],
+			deptIds: [],
+			remark: ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+		loadRoleTrees(0, false)
+	}
+
+	const openEdit = (item: any) => {
+		menuTreeData.value = []
+		deptTreeData.value = []
+		baseRoleData.value = item
+		isEdit.value = true
+		formModel.value = {
+			roleId: item.roleId,
+			roleName: item.roleName || '',
+			roleKey: item.roleKey || '',
+			roleSort: String(item.roleSort != null ? item.roleSort : 1),
+			status: item.status != null ? String(item.status) : '0',
+			dataScope: item.dataScope != null ? String(item.dataScope) : '1',
+			menuIds: [],
+			deptIds: [],
+			remark: item.remark || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+		loadRoleTrees(item.roleId, true)
+	}
+
+	const retryTreeLoad = () => {
+		if (treeLoading.value) {
+			return
+		}
+		loadRoleTrees(lastRoleId, lastIsEditMode)
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		if (treeLoading.value) {
+			modal.msg('菜单权限数据正在加载，请稍候再保存')
+			return
+		}
+		if (menuLoadFailed.value) {
+			modal.msg('菜单权限数据未加载成功，请先点击重新加载后再保存，避免清空原有菜单权限')
+			return
+		}
+		formRef.value.validate().then(async () => {
+			submitting.value = true
+			try {
+				const payload: Record<string, any> = {
+					...baseRoleData.value,
+					roleName: formModel.value.roleName.trim(),
+					roleKey: formModel.value.roleKey.trim(),
+					roleSort: Number(formModel.value.roleSort) || 0,
+					status: formModel.value.status,
+					dataScope: formModel.value.dataScope,
+					menuIds: formModel.value.menuIds,
+					remark: formModel.value.remark
+				}
+				if (isEdit.value) {
+					payload.roleId = formModel.value.roleId
+					await updateRole(payload)
+					// 同步数据权限与自定义部门关联，避免权限范围与部门表不一致
+					await updateRoleDataScope({
+						roleId: formModel.value.roleId,
+						dataScope: formModel.value.dataScope,
+						deptIds: formModel.value.deptIds
+					})
+				} else {
+					await addRole(payload)
+				}
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				reloadCurrent()
+			} catch (e) {
+				// 请求错误已由 request.ts 提示
+			} finally {
+				submitting.value = false
+			}
+		}).catch(() => {})
+	}
+
+	const toggleStatus = (item: any) => {
+		if (!canEdit.value || isAdminRole(item)) {
+			return
+		}
+		const nextStatus = item.status === '0' ? '1' : '0'
+		changeRoleStatus(item.roleId, nextStatus).then(() => {
+			item.status = nextStatus
+			modal.msgSuccess('状态修改成功')
+		}).catch(() => {})
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除角色“' + item.roleName + '”吗？（已分配用户的角色将无法删除）').then((ok) => {
+			if (!ok) return
+			delRole(item.roleId).then(() => {
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>
+
+<style>
+	.role-tree-loading {
+		margin-bottom: 6px;
+	}
+
+	.role-tree-loading-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #909399;
+	}
+
+	.role-tree-retry-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #3c96f3;
+	}
+</style>

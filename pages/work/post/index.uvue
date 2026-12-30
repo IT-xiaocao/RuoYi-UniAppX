@@ -1,0 +1,202 @@
+<template>
+	<view class="app-page post-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入岗位名称" @search="onSearch" @reset="onReset">
+			<app-field v-model="filterCode" label="岗位编码" label-width="66px" placeholder="请输入岗位编码" @confirm="onSearch"></app-field>
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="statusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 条岗位数据</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无岗位数据"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.postId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.postName }}</text>
+						</view>
+						<app-status-switch
+							:checked="item.status === '0'"
+							:disabled="!canEdit"
+							:confirm-text="'确认要' + (item.status === '0' ? '停用' : '启用') + '岗位“' + item.postName + '”吗？'"
+							@change="toggleStatus(item)"
+						></app-status-switch>
+					</view>
+					<view class="m-row"><text class="m-label">岗位编码</text><text class="m-value">{{ item.postCode }}</text></view>
+					<view class="m-row"><text class="m-label">显示排序</text><text class="m-value">{{ item.postSort }}</text></view>
+					<view class="m-row"><text class="m-label">备注</text><text class="m-value">{{ item.remark || '无' }}</text></view>
+					<view class="m-row"><text class="m-label">创建时间</text><text class="m-value">{{ item.createTime || '-' }}</text></view>
+					<view v-if="canEdit || canRemove" class="m-actions">
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑</text></view>
+						<view v-if="canRemove" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增岗位</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改岗位' : '新增岗位'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.postName" name="postName" label="岗位名称" required :maxlength="30"></app-field>
+				<app-field v-model="formModel.postCode" name="postCode" label="岗位编码" required :maxlength="30"></app-field>
+				<app-field v-model="formModel.postSort" name="postSort" label="显示排序" type="number" required placeholder="请输入排序号"></app-field>
+				<app-field label="岗位状态">
+					<app-picker v-model="formModel.status" :options="NORMAL_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+				<app-field v-model="formModel.remark" label="备注" type="textarea" placeholder="请输入备注内容"></app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { NORMAL_STATUS_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listPost, addPost, updatePost, delPost } from '@/api/system/post'
+
+	const keyword = ref('')
+	const filterCode = ref('')
+	const filterStatus = ref('')
+	const statusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NORMAL_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:post:add'))
+	const canEdit = computed(() => auth.hasPermi('system:post:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:post:remove'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listPost,
+		buildParams: () => ({
+			postName: keyword.value.trim(),
+			postCode: filterCode.value.trim(),
+			status: filterStatus.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterCode.value = ''
+		filterStatus.value = ''
+		refresh(false)
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const formModel = ref<Record<string, any>>({
+		postId: '',
+		postName: '',
+		postCode: '',
+		postSort: '1',
+		status: '0',
+		remark: ''
+	})
+
+	const rules = {
+		postName: { label: '岗位名称', rules: [{ required: true, errorMessage: '岗位名称不能为空' }] },
+		postCode: { label: '岗位编码', rules: [{ required: true, errorMessage: '岗位编码不能为空' }] },
+		postSort: { label: '显示排序', rules: [{ required: true, errorMessage: '显示排序不能为空' }] }
+	}
+
+	const openAdd = () => {
+		isEdit.value = false
+		formModel.value = { postId: '', postName: '', postCode: '', postSort: '1', status: '0', remark: '' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = (item: any) => {
+		isEdit.value = true
+		formModel.value = {
+			postId: item.postId,
+			postName: item.postName || '',
+			postCode: item.postCode || '',
+			postSort: String(item.postSort != null ? item.postSort : 1),
+			status: item.status != null ? String(item.status) : '0',
+			remark: item.remark || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const payload: Record<string, any> = {
+				postName: formModel.value.postName.trim(),
+				postCode: formModel.value.postCode.trim(),
+				postSort: Number(formModel.value.postSort) || 0,
+				status: formModel.value.status,
+				remark: formModel.value.remark
+			}
+			if (isEdit.value) {
+				payload.postId = formModel.value.postId
+			}
+			const req = isEdit.value ? updatePost(payload) : addPost(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				reloadCurrent()
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const toggleStatus = (item: any) => {
+		if (!canEdit.value) {
+			return
+		}
+		const nextStatus = item.status === '0' ? '1' : '0'
+		updatePost({ postId: item.postId, status: nextStatus }).then(() => {
+			item.status = nextStatus
+			modal.msgSuccess('状态修改成功')
+		}).catch(() => {})
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除岗位“' + item.postName + '”吗？').then((ok) => {
+			if (!ok) return
+			delPost(item.postId).then(() => {
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>

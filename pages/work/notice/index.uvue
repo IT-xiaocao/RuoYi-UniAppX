@@ -1,0 +1,368 @@
+<template>
+	<view class="app-page notice-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入公告标题" @search="onSearch" @reset="onReset">
+			<view class="m-filter-item">
+				<text class="m-filter-label">类型</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterType" :options="noticeTypeFilterOptions" placeholder="全部类型"></app-picker>
+				</view>
+			</view>
+			<view class="m-filter-item">
+				<text class="m-filter-label">状态</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterStatus" :options="noticeStatusFilterOptions" placeholder="全部状态"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 条公告</text>
+			<view class="m-toolbar-right">
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无通知公告"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.noticeId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.noticeTitle }}</text>
+						</view>
+						<view class="m-tag-inline"><app-dict-tag :value="item.noticeType" :options="NOTICE_TYPE_OPTIONS"></app-dict-tag></view>
+						<view class="m-tag-inline"><app-dict-tag :value="item.status" :options="NOTICE_STATUS_OPTIONS"></app-dict-tag></view>
+					</view>
+					<view class="m-row"><text class="m-label">正文摘要</text><text class="m-value">{{ previewText(item.noticeContent) }}</text></view>
+					<view class="m-row"><text class="m-label">发布人</text><text class="m-value">{{ item.createBy || '-' }}</text></view>
+					<view class="m-row"><text class="m-label">发布时间</text><text class="m-value">{{ item.createTime || '-' }}</text></view>
+					<view class="m-actions">
+						<view class="m-act-btn" @click="openDetail(item)"><text class="m-act-text m-act-green">详情</text></view>
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑</text></view>
+						<view v-if="canRemove" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增公告</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改公告' : '新增公告'" :height-ratio="0.8" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.noticeTitle" name="noticeTitle" label="公告标题" required :maxlength="50"></app-field>
+				<app-field label="公告类型" required>
+					<app-picker v-model="formModel.noticeType" :options="NOTICE_TYPE_OPTIONS" placeholder="请选择类型"></app-picker>
+				</app-field>
+				<app-field label="状态">
+					<app-picker v-model="formModel.status" :options="NOTICE_STATUS_OPTIONS" placeholder="请选择状态"></app-picker>
+				</app-field>
+				<app-field name="noticeContent" label="公告内容" label-position="top" required>
+					<view class="notice-preview-card" @click="openRichEditor">
+						<view class="notice-preview-head">
+							<text class="notice-preview-tip">正文预览（点击进入全屏富文本编辑）</text>
+							<view class="notice-preview-btn" @click.stop="openRichEditor">
+								<text class="notice-preview-btn-text">全屏编辑</text>
+							</view>
+						</view>
+						<scroll-view direction="vertical" class="notice-preview-scroll" :style="{ height: `${previewBodyHeight}px` }">
+							<rich-text v-if="previewRichHtml !== ''" class="notice-preview-rich" :nodes="previewRichHtml" style="color: #303133;"></rich-text>
+							<text v-else class="notice-preview-empty">暂无正文内容，点击此处编辑富文本</text>
+						</scroll-view>
+					</view>
+					<app-rich-editor ref="richEditorRef" v-model="formModel.noticeContent" :show-inline-editor="false" fullscreen-title="编辑公告内容"></app-rich-editor>
+				</app-field>
+			</app-form>
+		</app-form-sheet>
+
+		<app-form-sheet v-model="detailVisible" :title="detailTitle" footer-mode="close">
+			<view class="notice-detail-tags">
+				<app-dict-tag :value="detailItem.noticeType" :options="NOTICE_TYPE_OPTIONS"></app-dict-tag>
+			</view>
+			<view class="m-row"><text class="m-label">发布人</text><text class="m-value">{{ detailItem.createBy || '-' }}</text></view>
+			<view class="m-row"><text class="m-label">发布时间</text><text class="m-value">{{ detailItem.createTime || '-' }}</text></view>
+			<view class="m-detail-box notice-content-box" :style="{ 'background-color': isDark ? '#f5f6f8' : '#f8f9fb' }">
+				<rich-text v-if="detailHtml !== ''" class="notice-rich" :nodes="detailHtml" :style="{ color: '#303133' }"></rich-text>
+				<text v-else class="m-detail-text">（暂无正文内容）</text>
+			</view>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { NOTICE_STATUS_OPTIONS, NOTICE_TYPE_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listNotice, getNotice, addNotice, updateNotice, delNotice } from '@/api/system/notice'
+	import { hasRichContent, sanitizeRichForDisplay } from '@/utils/richText'
+
+	const keyword = ref('')
+	const filterType = ref('')
+	const filterStatus = ref('')
+	const noticeTypeFilterOptions: PickerOption[] = [{ label: '全部类型', value: '' }].concat(NOTICE_TYPE_OPTIONS)
+	const noticeStatusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(NOTICE_STATUS_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:notice:add'))
+	const canEdit = computed(() => auth.hasPermi('system:notice:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:notice:remove'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listNotice,
+		buildParams: () => ({
+			noticeTitle: keyword.value.trim(),
+			noticeType: filterType.value,
+			status: filterStatus.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterType.value = ''
+		filterStatus.value = ''
+		refresh(false)
+	}
+
+	const stripHtml = (content: any): string => {
+		if (content == null || content === '') return ''
+		return String(content).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()
+	}
+
+	const previewText = (content: any): string => {
+		const text = stripHtml(content)
+		if (text === '') return '无正文内容'
+		return text.length > 46 ? text.slice(0, 46) + '...' : text
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const richEditorRef = ref<any>(null)
+	const formModel = ref<Record<string, any>>({
+		noticeId: '',
+		noticeTitle: '',
+		noticeType: '1',
+		status: '0',
+		noticeContent: ''
+	})
+
+	const rules = {
+		noticeTitle: { label: '公告标题', rules: [{ required: true, errorMessage: '公告标题不能为空' }] }
+	}
+
+	const openAdd = () => {
+		isEdit.value = false
+		formModel.value = { noticeId: '', noticeTitle: '', noticeType: '1', status: '0', noticeContent: '' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = async (item: any) => {
+		isEdit.value = true
+		formModel.value = {
+			noticeId: item.noticeId,
+			noticeTitle: item.noticeTitle || '',
+			noticeType: item.noticeType != null ? String(item.noticeType) : '1',
+			status: item.status != null ? String(item.status) : '0',
+			noticeContent: item.noticeContent || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+		try {
+			const res = await getNotice(item.noticeId)
+			if (res.data && sheetVisible.value) {
+				formModel.value.noticeContent = String(res.data.noticeContent || '')
+			}
+		} catch (e) {}
+	}
+
+	const submitForm = async () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		try {
+			await formRef.value.validate()
+		} catch (e) {
+			return
+		}
+		// 保存前强制从富文本上下文同步最新 HTML，避免末尾输入未同步
+		const html = richEditorRef.value != null ? await richEditorRef.value.getHtml() : String(formModel.value.noticeContent || '')
+		formModel.value.noticeContent = html
+		const plain = stripHtml(html).replace(/\s+/g, '')
+		// 富文本空内容常表现为 <p><br></p>，必须按纯文本或图片判断非空，防止标签字符串绕过必填
+		if (!hasRichContent(html)) {
+			modal.msg('请输入公告内容')
+			return
+		}
+		submitting.value = true
+		const payload: Record<string, any> = {
+			noticeTitle: formModel.value.noticeTitle.trim(),
+			noticeType: formModel.value.noticeType,
+			status: formModel.value.status,
+			noticeContent: html
+		}
+		if (isEdit.value) {
+			payload.noticeId = formModel.value.noticeId
+		}
+		const req = isEdit.value ? updateNotice(payload) : addNotice(payload)
+		req.then(() => {
+			sheetVisible.value = false
+			modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+			reloadCurrent()
+		}).catch(() => {}).finally(() => {
+			submitting.value = false
+		})
+	}
+
+	const detailHtml = computed<string>(() => {
+		return sanitizeRichForDisplay(detailItem.value.noticeContent)
+	})
+
+	const previewRichHtml = computed<string>(() => {
+		return sanitizeRichForDisplay(formModel.value.noticeContent)
+	})
+
+	// 保持外层弹窗默认 80% 高度不变，让预览卡正文区自动填满弹窗内容区剩余高度（消除下方空白）
+	const sheetWinHeight = ref(uni.getWindowInfo().windowHeight)
+	onResize(() => {
+		sheetWinHeight.value = uni.getWindowInfo().windowHeight
+	})
+	const previewBodyHeight = computed<number>(() => {
+		const panelH = Math.round(Math.max(300, sheetWinHeight.value * 0.8))
+		const bodyAreaH = panelH - 64 - 80
+		// 扣除：滚动区内边距(26) + 上方3个表单项与“公告内容”label总高(224) + 预览卡头36与间距(12)
+		return Math.max(80, bodyAreaH - 262)
+	})
+
+	const openRichEditor = () => {
+		if (richEditorRef.value != null) {
+			richEditorRef.value.openFullscreen()
+		} else {
+			modal.msg('编辑器准备中，请稍后再试')
+		}
+	}
+
+	const detailVisible = ref(false)
+	const detailTitle = ref('公告详情')
+	const detailItem = ref<Record<string, any>>({})
+
+	const openDetail = async (item: any) => {
+		detailTitle.value = item.noticeTitle || '公告详情'
+		detailItem.value = item
+		detailVisible.value = true
+		try {
+			const res = await getNotice(item.noticeId)
+			if (res.data && detailVisible.value) {
+				detailItem.value = res.data
+			}
+		} catch (e) {}
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除公告“' + item.noticeTitle + '”吗？').then((ok) => {
+			if (!ok) return
+			delNotice(item.noticeId).then(() => {
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>
+
+<style>
+	.notice-detail-tags {
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+
+	.notice-content-box {
+		margin-top: 12px;
+	}
+
+	.notice-rich {
+		width: 100%;
+		font-size: 14px;
+		line-height: 23px;
+	}
+
+	.notice-preview-card {
+		width: 100%;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #e5e7eb;
+		background-color: #f8f9fb;
+		overflow: hidden;
+	}
+
+	.notice-preview-head {
+		height: 36px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-left: 10px;
+		padding-right: 8px;
+		background-color: #eef3f9;
+	}
+
+	.notice-preview-tip {
+		font-size: 11px;
+		line-height: 18px;
+		color: #606266;
+	}
+
+	.notice-preview-btn {
+		padding-left: 10px;
+		padding-right: 10px;
+		padding-top: 3px;
+		padding-bottom: 3px;
+		border-radius: 12px;
+		background-color: #3c96f3;
+	}
+
+	.notice-preview-btn-text {
+		font-size: 11px;
+		line-height: 16px;
+		color: #ffffff;
+	}
+
+	.notice-preview-scroll {
+		width: 100%;
+		padding-left: 10px;
+		padding-right: 10px;
+		padding-top: 6px;
+		padding-bottom: 6px;
+	}
+
+	.notice-preview-rich {
+		width: 100%;
+		font-size: 13px;
+		line-height: 21px;
+	}
+
+	.notice-preview-empty {
+		font-size: 13px;
+		line-height: 21px;
+		color: #909399;
+	}
+</style>

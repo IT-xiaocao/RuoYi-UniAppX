@@ -1,0 +1,195 @@
+<template>
+	<view class="app-page config-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<app-search-bar v-model="keyword" placeholder="请输入参数名称" @search="onSearch" @reset="onReset">
+			<app-field v-model="filterKey" label="参数键名" label-width="66px" placeholder="请输入参数键名" @confirm="onSearch"></app-field>
+			<view class="m-filter-item">
+				<text class="m-filter-label">系统内置</text>
+				<view class="m-filter-control">
+					<app-picker v-model="filterType" :options="typeFilterOptions" placeholder="全部"></app-picker>
+				</view>
+			</view>
+		</app-search-bar>
+
+		<view class="m-toolbar">
+			<text class="m-toolbar-count">共 {{ total }} 条参数配置</text>
+			<view class="m-toolbar-right">
+				<view v-if="canRemove" class="m-tool-btn" @click="refreshCache"><text class="m-tool-btn-text">刷新缓存</text></view>
+				<view class="m-tool-btn" @click="onPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+			</view>
+		</view>
+
+		<view class="m-list-wrap">
+			<app-paging-list
+				:loading="loading"
+				:refreshing="refreshing"
+				:loading-more="loadingMore"
+				:finished="finished"
+				:empty="rows.length === 0"
+				:error-text="errorText"
+				empty-text="暂无参数配置"
+				@refresh="onPullRefresh"
+				@loadmore="loadMore"
+			>
+				<view v-for="item in rows" :key="String(item.configId)" class="m-card">
+					<view class="m-card-head">
+						<view class="m-card-title-wrap">
+							<text class="m-card-title">{{ item.configName }}</text>
+						</view>
+						<app-dict-tag :value="item.configType" :options="CONFIG_TYPE_OPTIONS"></app-dict-tag>
+					</view>
+					<view class="m-row"><text class="m-label">参数键名</text><text class="m-value">{{ item.configKey }}</text></view>
+					<view class="m-row"><text class="m-label">参数键值</text><text class="m-value">{{ item.configValue }}</text></view>
+					<view class="m-row"><text class="m-label">备注</text><text class="m-value">{{ item.remark || '无' }}</text></view>
+					<view v-if="canEdit || canRemove" class="m-actions">
+						<view v-if="canEdit" class="m-act-btn" @click="openEdit(item)"><text class="m-act-text m-act-blue">编辑</text></view>
+						<view v-if="canRemove" class="m-act-btn" @click="removeItem(item)"><text class="m-act-text m-act-red">删除</text></view>
+					</view>
+				</view>
+			</app-paging-list>
+		</view>
+
+		<view v-if="canAdd" class="m-bottom-bar">
+			<view class="m-bottom-add" @click="openAdd"><text class="m-bottom-add-text">+ 新增参数</text></view>
+		</view>
+
+		<app-form-sheet v-model="sheetVisible" :title="isEdit ? '修改参数' : '新增参数'" :submitting="submitting" @submit="submitForm">
+			<app-form ref="formRef" v-model="formModel" :rules="rules">
+				<app-field v-model="formModel.configName" name="configName" label="参数名称" required :maxlength="100"></app-field>
+				<app-field v-model="formModel.configKey" name="configKey" label="参数键名" required :maxlength="100"></app-field>
+				<app-field v-model="formModel.configValue" name="configValue" label="参数键值" type="textarea" required placeholder="请输入参数键值"></app-field>
+				<app-field label="系统内置">
+					<app-picker v-model="formModel.configType" :options="CONFIG_TYPE_OPTIONS" placeholder="请选择"></app-picker>
+				</app-field>
+				<app-field v-model="formModel.remark" label="备注" type="textarea" placeholder="请输入备注内容"></app-field>
+			</app-form>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { CONFIG_TYPE_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listConfig, addConfig, updateConfig, delConfig, refreshConfigCache } from '@/api/system/config'
+
+	const keyword = ref('')
+	const filterKey = ref('')
+	const filterType = ref('')
+	const typeFilterOptions: PickerOption[] = [{ label: '全部', value: '' }].concat(CONFIG_TYPE_OPTIONS)
+
+	const canAdd = computed(() => auth.hasPermi('system:config:add'))
+	const canEdit = computed(() => auth.hasPermi('system:config:edit'))
+	const canRemove = computed(() => auth.hasPermi('system:config:remove'))
+
+	const { rows, total, loading, refreshing, loadingMore, finished, errorText, refresh, loadMore, reloadCurrent } = useCrudPage({
+		fetchList: listConfig,
+		buildParams: () => ({
+			configName: keyword.value.trim(),
+			configKey: filterKey.value.trim(),
+			configType: filterType.value
+		})
+	})
+
+	const onSearch = () => refresh(false)
+	const onPullRefresh = () => refresh(true)
+	const onReset = () => {
+		filterKey.value = ''
+		filterType.value = ''
+		refresh(false)
+	}
+
+	const sheetVisible = ref(false)
+	const submitting = ref(false)
+	const isEdit = ref(false)
+	const formRef = ref<any>(null)
+	const formModel = ref<Record<string, any>>({
+		configId: '',
+		configName: '',
+		configKey: '',
+		configValue: '',
+		configType: 'Y',
+		remark: ''
+	})
+
+	const rules = {
+		configName: { label: '参数名称', rules: [{ required: true, errorMessage: '参数名称不能为空' }] },
+		configKey: { label: '参数键名', rules: [{ required: true, errorMessage: '参数键名不能为空' }] },
+		configValue: { label: '参数键值', rules: [{ required: true, errorMessage: '参数键值不能为空' }] }
+	}
+
+	const openAdd = () => {
+		isEdit.value = false
+		formModel.value = { configId: '', configName: '', configKey: '', configValue: '', configType: 'Y', remark: '' }
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const openEdit = (item: any) => {
+		isEdit.value = true
+		formModel.value = {
+			configId: item.configId,
+			configName: item.configName || '',
+			configKey: item.configKey || '',
+			configValue: item.configValue != null ? String(item.configValue) : '',
+			configType: item.configType || 'Y',
+			remark: item.remark || ''
+		}
+		sheetVisible.value = true
+		nextTick(() => formRef.value?.setRules(rules))
+	}
+
+	const submitForm = () => {
+		if (submitting.value || formRef.value == null) {
+			return
+		}
+		formRef.value.validate().then(() => {
+			submitting.value = true
+			const payload: Record<string, any> = {
+				configName: formModel.value.configName.trim(),
+				configKey: formModel.value.configKey.trim(),
+				configValue: formModel.value.configValue,
+				configType: formModel.value.configType,
+				remark: formModel.value.remark
+			}
+			if (isEdit.value) {
+				payload.configId = formModel.value.configId
+			}
+			const req = isEdit.value ? updateConfig(payload) : addConfig(payload)
+			req.then(() => {
+				sheetVisible.value = false
+				modal.msgSuccess(isEdit.value ? '修改成功' : '新增成功')
+				reloadCurrent()
+			}).catch(() => {}).finally(() => {
+				submitting.value = false
+			})
+		}).catch(() => {})
+	}
+
+	const removeItem = (item: any) => {
+		modal.confirm('确定要删除参数“' + item.configName + '”吗？').then((ok) => {
+			if (!ok) return
+			delConfig(item.configId).then(() => {
+				modal.msgSuccess('删除成功')
+				reloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	const refreshCache = () => {
+		modal.confirm('确定要刷新参数缓存吗？').then((ok) => {
+			if (!ok) return
+			refreshConfigCache().then(() => {
+				modal.msgSuccess('缓存刷新成功')
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			refresh(false)
+		}
+	})
+</script>

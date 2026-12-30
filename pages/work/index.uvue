@@ -47,8 +47,9 @@
 <script setup lang="ts">
 	import type { IconsType } from '@/uni_modules/uni-icons-x/components/uni-icons/icons.ts'
 	import { isDark, syncChromeTheme } from '@/store/modules/theme'
-	import { modal } from '@/plugins/modal'
+	import { tab } from '@/plugins/tab'
 	import { ensureAuthenticatedPage } from '@/permission'
+	import { PAGE_PATHS } from '@/utils/constant'
 
 	type BannerItem = {
 		image: string
@@ -58,6 +59,7 @@
 		title: string
 		icon: IconsType
 		color: string
+		path: string
 	}
 
 	const current = ref(0)
@@ -81,15 +83,15 @@
 	]
 
 	const gridItems: GridItem[] = [
-		{ title: '用户管理', icon: 'person-filled', color: '#3c96f3' },
-		{ title: '角色管理', icon: 'contact-filled', color: '#5b8ff9' },
-		{ title: '菜单管理', icon: 'bars', color: '#13c2c2' },
-		{ title: '部门管理', icon: 'person', color: '#597ef7' },
-		{ title: '岗位管理', icon: 'heart-filled', color: '#eb2f96' },
-		{ title: '字典管理', icon: 'list', color: '#2f54eb' },
-		{ title: '参数设置', icon: 'gear', color: '#722ed1' },
-		{ title: '通知公告', icon: 'chatbubble-filled', color: '#fa8c16' },
-		{ title: '日志管理', icon: 'compose', color: '#52c41a' }
+		{ title: '用户管理', icon: 'person-filled', color: '#3c96f3', path: PAGE_PATHS.USER_MANAGE },
+		{ title: '角色管理', icon: 'contact-filled', color: '#5b8ff9', path: PAGE_PATHS.ROLE_MANAGE },
+		{ title: '菜单管理', icon: 'bars', color: '#13c2c2', path: PAGE_PATHS.MENU_MANAGE },
+		{ title: '部门管理', icon: 'person', color: '#597ef7', path: PAGE_PATHS.DEPT_MANAGE },
+		{ title: '岗位管理', icon: 'heart-filled', color: '#eb2f96', path: PAGE_PATHS.POST_MANAGE },
+		{ title: '字典管理', icon: 'list', color: '#2f54eb', path: PAGE_PATHS.DICT_MANAGE },
+		{ title: '参数设置', icon: 'gear', color: '#722ed1', path: PAGE_PATHS.CONFIG_MANAGE },
+		{ title: '通知公告', icon: 'chatbubble-filled', color: '#fa8c16', path: PAGE_PATHS.NOTICE_MANAGE },
+		{ title: '日志管理', icon: 'compose', color: '#52c41a', path: PAGE_PATHS.LOG_MANAGE }
 	]
 
 	const changeSwiper = (e: UniSwiperChangeEvent) => {
@@ -100,8 +102,10 @@
 		console.info('banner click', item.image)
 	}
 
-	const changeGrid = (_item: GridItem) => {
-		modal.showToast('模块建设中~')
+	const changeGrid = (item: GridItem) => {
+		if (item.path !== '') {
+			tab.navigateTo(item.path)
+		}
 	}
 
 	onLoad(() => {

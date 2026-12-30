@@ -1,0 +1,337 @@
+<template>
+	<view class="app-page log-page" :class="isDark ? 'theme-dark' : 'theme-light'">
+		<view class="m-segment-wrap">
+			<view class="m-segment-item" :class="activeTab === 0 ? 'm-segment-item-active' : ''" @click="switchLogTab(0)">
+				<text :class="activeTab === 0 ? 'm-segment-text-active' : 'm-segment-text'">操作日志</text>
+			</view>
+			<view class="m-segment-item" :class="activeTab === 1 ? 'm-segment-item-active' : ''" @click="switchLogTab(1)">
+				<text :class="activeTab === 1 ? 'm-segment-text-active' : 'm-segment-text'">登录日志</text>
+			</view>
+		</view>
+
+		<!-- 操作日志 -->
+		<view v-if="activeTab === 0" class="log-tab-wrap">
+			<app-search-bar v-model="operKeyword" placeholder="请输入系统模块标题" @search="operRefresh" @reset="onOperReset">
+				<app-field v-model="operNameFilter" label="操作人员" label-width="66px" placeholder="请输入操作人员" @confirm="operRefresh"></app-field>
+				<view class="m-filter-item">
+					<text class="m-filter-label">状态</text>
+					<view class="m-filter-control">
+						<app-picker v-model="operStatusFilter" :options="operStatusFilterOptions" placeholder="全部状态"></app-picker>
+					</view>
+				</view>
+			</app-search-bar>
+
+			<view class="m-toolbar">
+				<text class="m-toolbar-count">共 {{ operTotal }} 条操作记录</text>
+				<view class="m-toolbar-right">
+					<view v-if="canOperRemove" class="m-tool-btn" @click="cleanOperLogs"><text class="m-tool-btn-text m-act-red">清空</text></view>
+					<view class="m-tool-btn" @click="operPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+				</view>
+			</view>
+
+			<view class="m-list-wrap">
+				<app-paging-list
+					:loading="operLoading"
+					:refreshing="operRefreshing"
+					:loading-more="operLoadingMore"
+					:finished="operFinished"
+					:empty="operRows.length === 0"
+					:error-text="operErrorText"
+					empty-text="暂无操作日志"
+					@refresh="operPullRefresh"
+					@loadmore="operLoadMore"
+				>
+					<view v-for="item in operRows" :key="String(item.operId)" class="m-card">
+						<view class="m-card-head">
+							<view class="m-card-title-wrap">
+								<text class="m-card-title">{{ item.title || '-' }}</text>
+								<view class="m-tag-inline"><app-dict-tag :value="item.businessType" :options="businessTypeTags"></app-dict-tag></view>
+							</view>
+							<app-dict-tag :value="item.status" :options="operStatusTags"></app-dict-tag>
+						</view>
+						<view class="m-row"><text class="m-label">操作人员</text><text class="m-value">{{ (item.operName || '-') + (item.deptName ? '（' + item.deptName + '）' : '') }}</text></view>
+						<view class="m-row"><text class="m-label">请求地址</text><text class="m-value">{{ item.requestMethod + ' ' + item.operUrl }}</text></view>
+						<view class="m-row"><text class="m-label">操作 IP</text><text class="m-value">{{ item.operIp || '-' }}</text></view>
+						<view class="m-row"><text class="m-label">操作时间</text><text class="m-value">{{ (item.operTime || '-') + (item.costTime != null ? '（' + item.costTime + 'ms）' : '') }}</text></view>
+						<view class="m-actions">
+							<view class="m-act-btn" @click="openOperDetail(item)"><text class="m-act-text m-act-green">详情</text></view>
+							<view v-if="canOperRemove" class="m-act-btn" @click="removeOperLog(item)"><text class="m-act-text m-act-red">删除</text></view>
+						</view>
+					</view>
+				</app-paging-list>
+			</view>
+		</view>
+
+		<!-- 登录日志 -->
+		<view v-else class="log-tab-wrap">
+			<app-search-bar v-model="loginKeyword" placeholder="请输入用户名称" @search="loginRefresh" @reset="onLoginReset">
+				<app-field v-model="loginIpFilter" label="登录地址" label-width="66px" placeholder="请输入登录 IP" @confirm="loginRefresh"></app-field>
+				<view class="m-filter-item">
+					<text class="m-filter-label">状态</text>
+					<view class="m-filter-control">
+						<app-picker v-model="loginStatusFilter" :options="loginStatusFilterOptions" placeholder="全部状态"></app-picker>
+					</view>
+				</view>
+			</app-search-bar>
+
+			<view class="m-toolbar">
+				<text class="m-toolbar-count">共 {{ loginTotal }} 条登录记录</text>
+				<view class="m-toolbar-right">
+					<view v-if="canLoginRemove" class="m-tool-btn" @click="cleanLoginLogs"><text class="m-tool-btn-text m-act-red">清空</text></view>
+					<view class="m-tool-btn" @click="loginPullRefresh"><text class="m-tool-btn-text">刷新</text></view>
+				</view>
+			</view>
+
+			<view class="m-list-wrap">
+				<app-paging-list
+					:loading="loginLoading"
+					:refreshing="loginRefreshing"
+					:loading-more="loginLoadingMore"
+					:finished="loginFinished"
+					:empty="loginRows.length === 0"
+					:error-text="loginErrorText"
+					empty-text="暂无登录日志"
+					@refresh="loginPullRefresh"
+					@loadmore="loginLoadMore"
+				>
+					<view v-for="item in loginRows" :key="String(item.infoId)" class="m-card">
+						<view class="m-card-head">
+							<view class="m-card-title-wrap">
+								<text class="m-card-title">{{ item.userName || '-' }}</text>
+							</view>
+							<app-dict-tag :value="item.status" :options="loginStatusTags"></app-dict-tag>
+						</view>
+						<view class="m-row"><text class="m-label">登录 IP</text><text class="m-value">{{ (item.ipaddr || '-') + '（' + (item.loginLocation || '未知') + '）' }}</text></view>
+						<view class="m-row"><text class="m-label">浏览器</text><text class="m-value">{{ (item.browser || '-') + ' / ' + (item.os || '-') }}</text></view>
+						<view class="m-row"><text class="m-label">提示消息</text><text class="m-value">{{ item.msg || '-' }}</text></view>
+						<view class="m-row"><text class="m-label">登录时间</text><text class="m-value">{{ item.loginTime || '-' }}</text></view>
+						<view class="m-actions">
+							<view v-if="canUnlock" class="m-act-btn" @click="unlockUser(item)"><text class="m-act-text m-act-orange">解锁账号</text></view>
+							<view v-if="canLoginRemove" class="m-act-btn" @click="removeLoginLog(item)"><text class="m-act-text m-act-red">删除</text></view>
+						</view>
+					</view>
+				</app-paging-list>
+			</view>
+		</view>
+
+		<!-- 操作日志详情弹层 -->
+		<app-form-sheet v-model="operDetailVisible" title="操作日志详情" footer-mode="close">
+			<view class="m-detail-box">
+				<text class="m-detail-text">{{ (operDetail.title || '') + ' · ' + businessTypeText(operDetail.businessType) + ' · ' + (operDetail.status === 0 || operDetail.status === '0' ? '成功' : '失败') }}</text>
+			</view>
+			<view class="m-row"><text class="m-label">操作人</text><text class="m-value">{{ (operDetail.operName || '-') + (operDetail.deptName ? ' / ' + operDetail.deptName : '') }}</text></view>
+			<view class="m-row"><text class="m-label">操作时间</text><text class="m-value">{{ (operDetail.operTime || '-') + '（' + (operDetail.costTime != null ? operDetail.costTime : 0) + 'ms）' }}</text></view>
+			<view class="m-row"><text class="m-label">请求地址</text><text class="m-value">{{ (operDetail.requestMethod || '') + ' ' + (operDetail.operUrl || '') }}</text></view>
+			<view class="m-row"><text class="m-label">操作 IP</text><text class="m-value">{{ operDetail.operIp || '-' }}</text></view>
+			<view class="m-detail-box">
+				<text class="m-label log-detail-block-label">调用方法</text>
+				<text class="m-code-text">{{ operDetail.method || '-' }}</text>
+			</view>
+			<view class="m-detail-box">
+				<text class="m-label log-detail-block-label">请求参数</text>
+				<text class="m-code-text">{{ operDetail.operParam || '-' }}</text>
+			</view>
+			<view v-if="operDetail.jsonResult" class="m-detail-box">
+				<text class="m-label log-detail-block-label">返回结果</text>
+				<text class="m-code-text">{{ operDetail.jsonResult }}</text>
+			</view>
+			<view v-if="operDetail.errorMsg" class="m-detail-box">
+				<text class="m-label log-detail-block-label">异常信息</text>
+				<text class="m-code-text">{{ operDetail.errorMsg }}</text>
+			</view>
+		</app-form-sheet>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { auth } from '@/plugins/auth'
+	import { ensureAuthenticatedPage } from '@/permission'
+	import { useCrudPage } from '@/utils/crud'
+	import { OPER_BUSINESS_TYPE_OPTIONS, PickerOption } from '@/utils/dict'
+	import { listLogininfor, delLogininfor, cleanLogininfor, unlockLogininfor, listOperlog, delOperlog, cleanOperlog } from '@/api/monitor/log'
+
+	const activeTab = ref(0)
+
+	const operStatusTags: PickerOption[] = [
+		{ label: '正常', value: '0', listClass: 'success' },
+		{ label: '异常', value: '1', listClass: 'danger' }
+	]
+	const loginStatusTags: PickerOption[] = [
+		{ label: '成功', value: '0', listClass: 'success' },
+		{ label: '失败', value: '1', listClass: 'danger' }
+	]
+	const businessTypeTags: PickerOption[] = [
+		{ label: '其它', value: 0, listClass: 'info' },
+		{ label: '新增', value: 1, listClass: 'success' },
+		{ label: '修改', value: 2, listClass: 'primary' },
+		{ label: '删除', value: 3, listClass: 'danger' },
+		{ label: '授权', value: 4, listClass: 'warning' },
+		{ label: '导出', value: 5, listClass: 'primary' },
+		{ label: '导入', value: 6, listClass: 'primary' },
+		{ label: '强退', value: 7, listClass: 'danger' },
+		{ label: '生成代码', value: 8, listClass: 'info' },
+		{ label: '清空数据', value: 9, listClass: 'danger' }
+	]
+
+	const businessTypeText = (t: any): string => OPER_BUSINESS_TYPE_OPTIONS[String(t)] || '其它'
+
+	const operStatusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(operStatusTags)
+	const loginStatusFilterOptions: PickerOption[] = [{ label: '全部状态', value: '' }].concat(loginStatusTags)
+
+	const canOperRemove = computed(() => auth.hasPermi('monitor:operlog:remove'))
+	const canLoginRemove = computed(() => auth.hasPermi('monitor:logininfor:remove'))
+	const canUnlock = computed(() => auth.hasPermi('monitor:logininfor:unlock'))
+
+	const operKeyword = ref('')
+	const operNameFilter = ref('')
+	const operStatusFilter = ref('')
+	const {
+		rows: operRows,
+		total: operTotal,
+		loading: operLoading,
+		refreshing: operRefreshing,
+		loadingMore: operLoadingMore,
+		finished: operFinished,
+		errorText: operErrorText,
+		refresh: operPageRefresh,
+		loadMore: operLoadMore,
+		reloadCurrent: operReloadCurrent
+	} = useCrudPage({
+		fetchList: listOperlog,
+		buildParams: () => ({
+			title: operKeyword.value.trim(),
+			operName: operNameFilter.value.trim(),
+			status: operStatusFilter.value
+		})
+	})
+
+	const loginKeyword = ref('')
+	const loginIpFilter = ref('')
+	const loginStatusFilter = ref('')
+	const {
+		rows: loginRows,
+		total: loginTotal,
+		loading: loginLoading,
+		refreshing: loginRefreshing,
+		loadingMore: loginLoadingMore,
+		finished: loginFinished,
+		errorText: loginErrorText,
+		refresh: loginPageRefresh,
+		loadMore: loginLoadMore,
+		reloadCurrent: loginReloadCurrent
+	} = useCrudPage({
+		fetchList: listLogininfor,
+		buildParams: () => ({
+			userName: loginKeyword.value.trim(),
+			ipaddr: loginIpFilter.value.trim(),
+			status: loginStatusFilter.value
+		})
+	})
+
+	const operRefresh = () => operPageRefresh(false)
+	const operPullRefresh = () => operPageRefresh(true)
+	const loginRefresh = () => loginPageRefresh(false)
+	const loginPullRefresh = () => loginPageRefresh(true)
+
+	const switchLogTab = (idx: number) => {
+		if (activeTab.value === idx) {
+			return
+		}
+		activeTab.value = idx
+		if (idx === 0) {
+			operPageRefresh(false)
+		} else {
+			loginPageRefresh(false)
+		}
+	}
+
+	const onOperReset = () => {
+		operNameFilter.value = ''
+		operStatusFilter.value = ''
+		operPageRefresh(false)
+	}
+
+	const onLoginReset = () => {
+		loginIpFilter.value = ''
+		loginStatusFilter.value = ''
+		loginPageRefresh(false)
+	}
+
+	const operDetailVisible = ref(false)
+	const operDetail = ref<Record<string, any>>({})
+
+	const openOperDetail = (item: any) => {
+		operDetail.value = item
+		operDetailVisible.value = true
+	}
+
+	const removeOperLog = (item: any) => {
+		modal.confirm('确定要删除该条操作日志吗？').then((ok) => {
+			if (!ok) return
+			delOperlog(item.operId).then(() => {
+				modal.msgSuccess('删除成功')
+				operReloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	const cleanOperLogs = () => {
+		modal.confirm('清空后不可恢复，确定要清空全部操作日志吗？').then((ok) => {
+			if (!ok) return
+			cleanOperlog().then(() => {
+				modal.msgSuccess('清空成功')
+				operPageRefresh(false)
+			}).catch(() => {})
+		})
+	}
+
+	const removeLoginLog = (item: any) => {
+		modal.confirm('确定要删除该条登录日志吗？').then((ok) => {
+			if (!ok) return
+			delLogininfor(item.infoId).then(() => {
+				modal.msgSuccess('删除成功')
+				loginReloadCurrent()
+			}).catch(() => {})
+		})
+	}
+
+	const cleanLoginLogs = () => {
+		modal.confirm('清空后不可恢复，确定要清空全部登录日志吗？').then((ok) => {
+			if (!ok) return
+			cleanLogininfor().then(() => {
+				modal.msgSuccess('清空成功')
+				loginPageRefresh(false)
+			}).catch(() => {})
+		})
+	}
+
+	const unlockUser = (item: any) => {
+		modal.confirm('确定要解锁账号“' + item.userName + '”的登录锁定吗？').then((ok) => {
+			if (!ok) return
+			unlockLogininfor(String(item.userName)).then(() => {
+				modal.msgSuccess('账号解锁成功')
+			}).catch(() => {})
+		})
+	}
+
+	onLoad(() => {
+		if (ensureAuthenticatedPage()) {
+			operPageRefresh(false)
+		}
+	})
+</script>
+
+<style>
+	.log-tab-wrap {
+		flex: 1;
+		height: 100%;
+		flex-direction: column;
+	}
+
+	.log-detail-block-label {
+		width: auto;
+		margin-bottom: 4px;
+	}
+</style>
