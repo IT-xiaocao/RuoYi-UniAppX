@@ -197,4 +197,274 @@ onLastPageBackPress(() => {
 	border-color: #2a2a2a !important;
 	border-radius: 23px !important;
 }
+
+/*
+ * 系统管理模块通用卡片 / 筛选 / 操作布局（全部扁平单 class 或并列 class，无伪元素与关系选择器）
+ * 颜色使用 App 根主题变量 var(--app-*) 跟随 .theme-light / .theme-dark 自动切换
+ */
+.m-list-wrap {
+	flex: 1;
+	height: 100%;
+}
+
+.m-toolbar {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 14px 2px 14px;
+	flex-shrink: 0;
+}
+
+.m-toolbar-count {
+	font-size: 12px;
+	color: var(--app-text-muted);
+}
+
+.m-toolbar-right {
+	flex-direction: row;
+	align-items: center;
+}
+
+.m-tool-btn {
+	height: 28px;
+	padding-left: 11px;
+	padding-right: 11px;
+	margin-left: 6px;
+	border-radius: 14px;
+	background-color: var(--app-surface-secondary);
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.m-tool-btn-text {
+	font-size: 12px;
+	line-height: 18px;
+	color: var(--app-text-secondary);
+	transform: translateY(-1px);
+}
+
+.m-card {
+	margin: 8px 12px 2px 12px;
+	padding: 12px;
+	border-radius: 10px;
+	background-color: var(--app-surface);
+}
+
+.m-card-head {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.m-card-title-wrap {
+	flex: 1;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.m-card-title {
+	font-size: 15px;
+	line-height: 22px;
+	font-weight: bold;
+	color: var(--app-text);
+}
+
+.m-card-sub {
+	margin-left: 6px;
+	font-size: 12px;
+	line-height: 20px;
+	color: var(--app-text-muted);
+}
+
+.m-tag-inline {
+	margin-left: 6px;
+}
+
+.m-row {
+	flex-direction: row;
+	align-items: center;
+	margin-top: 7px;
+}
+
+.m-label {
+	width: 62px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--app-text-muted);
+	flex-shrink: 0;
+}
+
+.m-value {
+	flex: 1;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--app-text-secondary);
+}
+
+.m-actions {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top-width: 1px;
+	border-top-style: solid;
+	border-top-color: var(--app-border);
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.m-act-btn {
+	height: 28px;
+	padding-left: 12px;
+	padding-right: 12px;
+	margin-left: 6px;
+	border-radius: 6px;
+	background-color: var(--app-surface-secondary);
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.m-act-text {
+	font-size: 12px;
+	line-height: 18px;
+	transform: translateY(-1px);
+}
+
+.m-act-blue {
+	color: #3c96f3;
+}
+
+.m-act-red {
+	color: #f56c6c;
+}
+
+.m-act-orange {
+	color: #e6a23c;
+}
+
+.m-act-green {
+	color: #52c41a;
+}
+
+.m-bottom-bar {
+	flex-shrink: 0;
+	padding-top: 10px;
+	padding-bottom: 24px;
+	padding-left: 15px;
+	padding-right: 15px;
+	border-top-width: 1px;
+	border-top-style: solid;
+	border-top-color: var(--app-border);
+}
+
+.m-bottom-add {
+	height: 44px;
+	border-radius: 22px;
+	background-color: #3c96f3;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.m-bottom-add-text {
+	font-size: 15px;
+	line-height: 20px;
+	color: #ffffff;
+	text-align: center;
+	transform: translateY(-1px);
+}
+
+.m-filter-item {
+	flex-direction: row;
+	align-items: center;
+	margin-top: 8px;
+}
+
+.m-filter-label {
+	width: 66px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--app-text-secondary);
+	flex-shrink: 0;
+}
+
+.m-filter-control {
+	flex: 1;
+}
+
+.m-detail-box {
+	margin-top: 6px;
+	padding: 12px;
+	border-radius: 8px;
+	background-color: var(--app-surface-secondary);
+}
+
+.m-detail-text {
+	font-size: 14px;
+	line-height: 22px;
+	color: var(--app-text);
+}
+
+.m-code-text {
+	font-size: 12px;
+	line-height: 20px;
+	color: var(--app-text-secondary);
+}
+
+.m-segment-wrap {
+	margin: 12px 12px 2px 12px;
+	padding: 3px;
+	border-radius: 10px;
+	background-color: var(--app-surface-secondary);
+	flex-direction: row;
+	flex-shrink: 0;
+}
+
+.m-segment-item {
+	flex: 1;
+	height: 34px;
+	border-radius: 8px;
+	align-items: center;
+	justify-content: center;
+}
+
+.m-segment-text {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: bold;
+	color: var(--app-text-secondary);
+}
+
+.m-segment-item-active {
+	background-color: #3c96f3;
+}
+
+.m-segment-text-active {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: bold;
+	color: #ffffff;
+}
+
+/* 多行标签/树形控件使用的左标签顶对齐表单行（避免 uni-forms-item 默认居中对齐导致多行空隙错位） */
+.m-form-top-row {
+	flex-direction: row;
+	align-items: flex-start;
+	padding-top: 8px;
+	padding-bottom: 6px;
+}
+
+.m-form-top-label {
+	width: 80px;
+	font-size: 14px;
+	line-height: 30px;
+	color: var(--app-text);
+	flex-shrink: 0;
+}
+
+.m-form-top-body {
+	flex: 1;
+}
 </style>
