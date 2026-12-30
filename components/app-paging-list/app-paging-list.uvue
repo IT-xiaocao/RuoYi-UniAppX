@@ -1,0 +1,176 @@
+<template>
+	<scroll-view
+		direction="vertical"
+		class="apl-scroll"
+		:refresher-enabled="true"
+		:refresher-triggered="refreshing"
+		:lower-threshold="60"
+		@refresherrefresh="onRefresh"
+		@scrolltolower="onScrollLower"
+	>
+		<view v-if="loading" class="apl-state-box">
+			<text class="apl-state-text" :style="{ color: isDark ? '#b5bcc6' : '#606266' }">正在加载...</text>
+		</view>
+		<view v-else class="apl-content">
+			<slot></slot>
+			<view v-if="empty" class="apl-empty-box">
+				<view class="apl-empty-circle" :style="{ 'background-color': isDark ? '#2a2a2a' : '#eef2f7' }">
+					<uni-icons type="list" class="apl-empty-icon" :style="{ color: isDark ? '#6b7280' : '#a0a6b1' }"></uni-icons>
+				</view>
+				<text class="apl-empty-text" :style="{ color: isDark ? '#9aa0a6' : '#909399' }">{{ errorText !== '' ? errorText : emptyText }}</text>
+				<view class="apl-retry-btn" @click="onRefresh">
+					<text class="apl-retry-text">重新加载</text>
+				</view>
+			</view>
+			<view v-else class="apl-footer-box">
+				<text v-if="loadingMore" class="apl-footer-text" :style="{ color: isDark ? '#9aa0a6' : '#909399' }">正在加载更多...</text>
+				<text v-else-if="finished" class="apl-footer-text" :style="{ color: isDark ? '#9aa0a6' : '#909399' }">— 已加载全部数据 —</text>
+				<view v-else class="apl-more-btn" @click="onMoreClick">
+					<text class="apl-more-text">点击加载更多</text>
+				</view>
+			</view>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		loading?: boolean
+		refreshing?: boolean
+		loadingMore?: boolean
+		finished?: boolean
+		empty?: boolean
+		emptyText?: string
+		errorText?: string
+	}>(), {
+		loading: false,
+		refreshing: false,
+		loadingMore: false,
+		finished: false,
+		empty: false,
+		emptyText: '暂无数据',
+		errorText: ''
+	})
+
+	const emit = defineEmits<{
+		refresh: []
+		loadmore: []
+	}>()
+
+	const onRefresh = () => {
+		if (props.loading) {
+			return
+		}
+		emit('refresh')
+	}
+
+	const onScrollLower = () => {
+		if (!props.loading && !props.loadingMore && !props.finished && !props.empty) {
+			emit('loadmore')
+		}
+	}
+
+	const onMoreClick = () => {
+		if (!props.loadingMore) {
+			emit('loadmore')
+		}
+	}
+</script>
+
+<style>
+	.apl-scroll {
+		flex: 1;
+		height: 100%;
+		width: 100%;
+	}
+
+	.apl-content {
+		flex-direction: column;
+		padding-bottom: 8px;
+	}
+
+	.apl-state-box {
+		padding-top: 60px;
+		padding-bottom: 60px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.apl-state-text {
+		font-size: 14px;
+	}
+
+	.apl-empty-box {
+		padding-top: 64px;
+		padding-bottom: 40px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.apl-empty-circle {
+		width: 72px;
+		height: 72px;
+		border-radius: 36px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.apl-empty-icon {
+		font-size: 30px;
+		width: 32px;
+		height: 32px;
+		line-height: 32px;
+		text-align: center;
+	}
+
+	.apl-empty-text {
+		margin-top: 14px;
+		font-size: 13px;
+		line-height: 20px;
+		text-align: center;
+		padding-left: 24px;
+		padding-right: 24px;
+	}
+
+	.apl-retry-btn {
+		margin-top: 16px;
+		height: 34px;
+		padding-left: 22px;
+		padding-right: 22px;
+		border-radius: 17px;
+		background-color: #3c96f3;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.apl-retry-text {
+		font-size: 13px;
+		line-height: 20px;
+		color: #ffffff;
+		transform: translateY(-1px);
+	}
+
+	.apl-footer-box {
+		padding-top: 8px;
+		padding-bottom: 14px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.apl-footer-text {
+		font-size: 12px;
+		line-height: 20px;
+	}
+
+	.apl-more-btn {
+		padding: 6px 16px;
+	}
+
+	.apl-more-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #3c96f3;
+	}
+</style>

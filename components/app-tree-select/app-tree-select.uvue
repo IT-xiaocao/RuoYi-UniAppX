@@ -1,0 +1,564 @@
+<template>
+	<view class="tsel-root">
+		<view class="tsel-box" :style="boxStyle" @click="openPopup">
+			<text class="tsel-text" :style="textStyle">{{ displayText !== '' ? displayText : placeholder }}</text>
+			<view class="tsel-arrow"></view>
+		</view>
+
+		<!-- 常驻半屏弹层（visibility 控制显隐）：z-index 高于表单弹层，支持嵌套时返回键先关最上层 -->
+		<view ref="layerRef" class="tsel-layer">
+			<view ref="maskRef" class="tsel-mask-bg" @click="closePopup"></view>
+			<view
+				ref="panelRef"
+				class="tsel-panel"
+				:style="panelStyle"
+				@touchstart="onTouchStart"
+				@touchmove="onTouchMove"
+				@touchend="onTouchEnd"
+				@touchcancel="onTouchEnd"
+			>
+				<view class="tsel-drag-zone" @touchstart="onHandleTouchStart">
+					<view class="tsel-grabber-wrap">
+						<view class="tsel-grabber"></view>
+					</view>
+					<view class="tsel-header" :style="headerStyle">
+						<view class="tsel-header-side"></view>
+						<text class="tsel-title" :style="titleStyle">{{ title }}</text>
+						<view class="tsel-close" @click="closePopup">
+							<text class="tsel-close-x" :style="closeXStyle">×</text>
+						</view>
+					</view>
+				</view>
+
+				<view class="tsel-search-wrap">
+					<input
+						v-model="searchText"
+						class="tsel-input"
+						:style="inputStyle"
+						placeholder="输入名称快速查找"
+						placeholder-style="color: #909399; font-size: 13px;"
+					/>
+				</view>
+
+				<scroll-view
+					ref="bodyScrollRef"
+					:direction="scrollDirection"
+					class="tsel-scroll"
+					@scroll="onBodyScroll"
+				>
+					<view v-if="contentRender" class="tsel-list-box">
+						<!-- 置顶独立“顶级”选项（不参与树折线缩进） -->
+						<view
+							v-if="showRootRow"
+							class="tsel-root-row"
+							:style="optionRowStyle(rootOption.value)"
+							@click="chooseOption(rootOption.value)"
+						>
+							<view class="tsel-dot-box">
+								<view class="tsel-dot" :style="dotStyleOf(rootOption.value)"></view>
+							</view>
+							<text class="tsel-option-label" max-lines="1" :style="optionTextStyle(rootOption.value, 0)">{{ rootOption.label }}</text>
+							<view v-if="isSelected(rootOption.value)" class="tsel-check">
+								<app-check-icon color="#3c96f3" :size="16"></app-check-icon>
+							</view>
+						</view>
+						<view v-if="showRootRow && displayOptions.length > 0" class="tsel-divider" :style="dividerStyle"></view>
+
+						<!-- 树形层级选项：连续 ├ / └ 折线与祖先竖线 -->
+						<view
+							v-for="item in displayOptions"
+							:key="String(item.value) + '_' + item.level"
+							class="tsel-option"
+							:style="optionRowStyle(item.value)"
+							@click="chooseOption(item.value)"
+						>
+							<view v-if="item._showBranch" class="tsel-guides">
+								<view v-for="(showV, gi) in item._guides" :key="'g' + gi" class="tsel-guide-col">
+									<view v-if="showV" class="tsel-guide-vfull" :style="lineStyle"></view>
+								</view>
+								<view class="tsel-guide-col">
+									<view :class="item._isLast ? 'tsel-guide-vlast' : 'tsel-guide-vfull'" :style="lineStyle"></view>
+									<view class="tsel-guide-h" :style="lineStyle"></view>
+								</view>
+							</view>
+							<view class="tsel-dot-box">
+								<view class="tsel-dot" :style="dotStyleOf(item.value)"></view>
+							</view>
+							<text class="tsel-option-label" max-lines="1" :style="optionTextStyle(item.value, item.level)">{{ item.label }}</text>
+							<view v-if="isSelected(item.value)" class="tsel-check">
+								<app-check-icon color="#3c96f3" :size="16"></app-check-icon>
+							</view>
+						</view>
+						<view v-if="!showRootRow && displayOptions.length === 0" class="tsel-empty">
+							<text class="tsel-empty-text">未找到匹配的选项</text>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { useDragClose, handleSheetBackPress } from '@/utils/dragSheet'
+
+	type TreeSelectFlatOption = {
+		label: string
+		value: string | number
+		level?: number
+	}
+
+	type DisplayOption = {
+		label: string
+		value: string | number
+		level: number
+		_isLast: boolean
+		_guides: boolean[]
+		_showBranch: boolean
+	}
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string | number
+		options?: TreeSelectFlatOption[]
+		placeholder?: string
+		title?: string
+		disabled?: boolean
+	}>(), {
+		modelValue: '',
+		options: () => [],
+		placeholder: '请选择',
+		title: '请选择',
+		disabled: false
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: string | number]
+		change: [value: string | number]
+	}>()
+
+	const visible = ref(false)
+	const searchText = ref('')
+
+	const windowHeight = ref(uni.getWindowInfo().windowHeight)
+	onResize(() => {
+		windowHeight.value = uni.getWindowInfo().windowHeight
+	})
+	const panelHeight = computed<number>(() => Math.round(Math.max(320, windowHeight.value * 0.68)))
+
+	const {
+		layerRef,
+		maskRef,
+		panelRef,
+		bodyScrollRef,
+		contentRender,
+		scrollDirection,
+		closeWithAnimation,
+		onBodyScroll,
+		onHandleTouchStart,
+		onTouchStart,
+		onTouchMove,
+		onTouchEnd
+	} = useDragClose({
+		getVisible: () => visible.value,
+		panelHeight: () => panelHeight.value,
+		requestClose: () => {
+			visible.value = false
+		}
+	})
+
+	// #ifndef MP
+	onBackPress((options: any): boolean => {
+		if (options != null && options.from === 'navigateBack') {
+			return false
+		}
+		return handleSheetBackPress()
+	})
+	// #endif
+
+	const closePopup = () => {
+		closeWithAnimation()
+	}
+
+	const openPopup = () => {
+		if (props.disabled) {
+			return
+		}
+		searchText.value = ''
+		visible.value = true
+	}
+
+	const boxStyle = computed(() => ({
+		'background-color': isDark.value ? '#262626' : '#ffffff',
+		'border-color': isDark.value ? '#3a3a3a' : '#e5e7eb'
+	}))
+	const panelStyle = computed(() => ({
+		height: `${panelHeight.value}px`,
+		'background-color': isDark.value ? '#1e1e1e' : '#ffffff'
+	}))
+	const headerStyle = computed(() => ({ 'border-bottom-color': isDark.value ? '#2d2d2d' : '#eaeef1' }))
+	const titleStyle = computed(() => ({ color: isDark.value ? '#e5e7eb' : '#303133' }))
+	const closeXStyle = computed(() => ({ color: isDark.value ? '#9aa0a6' : '#909399' }))
+	const inputStyle = computed(() => ({
+		'background-color': isDark.value ? '#262626' : '#f5f7fa',
+		'border-color': isDark.value ? '#3a3a3a' : '#e5e7eb',
+		color: isDark.value ? '#e5e7eb' : '#303133'
+	}))
+	const lineStyle = computed(() => ({
+		'background-color': isDark.value ? '#414854' : '#d6dfe9'
+	}))
+	const dividerStyle = computed(() => ({
+		'background-color': isDark.value ? '#2d2d2d' : '#f0f2f5'
+	}))
+
+	const selectedOption = computed<TreeSelectFlatOption | undefined>(() => {
+		const cur = props.modelValue !== undefined && props.modelValue !== null ? String(props.modelValue) : ''
+		return props.options.find((o) => String(o.value) === cur)
+	})
+
+	const displayText = computed<string>(() => selectedOption.value ? selectedOption.value.label : '')
+
+	const textStyle = computed(() => ({
+		color: displayText.value !== '' ? (isDark.value ? '#e5e7eb' : '#303133') : '#909399'
+	}))
+
+	const isSelected = (value: string | number): boolean => String(props.modelValue) === String(value)
+
+	// 首位 value 为 0 的“顶级”项抽为独立置顶行，避免与树选项兄弟关系混淆
+	const rootOption = computed<TreeSelectFlatOption>(() => {
+		if (props.options.length > 0 && String(props.options[0].value) === '0') {
+			return props.options[0]
+		}
+		return { label: '', value: '' }
+	})
+
+	const showRootRow = computed<boolean>(() => {
+		if (props.options.length === 0 || String(props.options[0].value) !== '0') return false
+		const kw = searchText.value.trim().toLowerCase()
+		if (kw !== '' && rootOption.value.label.toLowerCase().indexOf(kw) === -1) return false
+		return true
+	})
+
+	const displayOptions = computed<DisplayOption[]>(() => {
+		const kw = searchText.value.trim().toLowerCase()
+		const searching = kw !== ''
+		const filtered: TreeSelectFlatOption[] = []
+		props.options.forEach((o, idx) => {
+			if (idx === 0 && String(o.value) === '0') return
+			if (searching && o.label.toLowerCase().indexOf(kw) === -1) return
+			filtered.push(o)
+		})
+
+		// 向后找第一个 level <= 当前 level 的项判断是否为本支最后一个子节点
+		const isLastList = filtered.map((o, i) => {
+			const lv = typeof o.level === 'number' ? o.level : 0
+			for (let j = i + 1; j < filtered.length; j++) {
+				const nextLv = typeof filtered[j].level === 'number' ? filtered[j].level : 0
+				if (nextLv <= lv) {
+					return nextLv !== lv
+				}
+			}
+			return true
+		})
+
+		const ancestorLastStack: boolean[] = []
+		const result: DisplayOption[] = []
+		filtered.forEach((o, i) => {
+			const lv = typeof o.level === 'number' ? o.level : 0
+			ancestorLastStack.length = lv
+			const guides: boolean[] = []
+			if (!searching && lv > 1) {
+				// 祖先列（跳过 level 0 根层）对应栈下标 1..lv-1
+				for (let k = 1; k <= lv - 1; k++) {
+					guides.push(ancestorLastStack[k] !== true)
+				}
+			}
+			result.push({
+				label: o.label,
+				value: o.value,
+				level: searching ? 0 : lv,
+				_isLast: isLastList[i],
+				_guides: guides,
+				_showBranch: !searching && lv > 0
+			})
+			ancestorLastStack[lv] = isLastList[i]
+		})
+		return result
+	})
+
+	const dotStyleOf = (value: string | number) => ({
+		'background-color': isSelected(value) ? '#3c96f3' : (isDark.value ? '#5b6472' : '#c4ccd8')
+	})
+
+	const optionRowStyle = (value: string | number) => {
+		if (isSelected(value)) {
+			return { 'background-color': isDark.value ? '#1d2d40' : '#edf5ff' }
+		}
+		return { 'background-color': 'transparent' }
+	}
+
+	const optionTextStyle = (value: string | number, level: number) => {
+		const color = isSelected(value) ? '#3c96f3' : (isDark.value ? '#e5e7eb' : '#303133')
+		return {
+			color,
+			'font-weight': level === 0 && !isSelected(value) ? 'bold' : 'normal'
+		}
+	}
+
+	const chooseOption = (value: string | number) => {
+		emit('update:modelValue', value)
+		emit('change', value)
+		closeWithAnimation()
+	}
+</script>
+
+<style>
+	.tsel-root {
+		width: 100%;
+	}
+
+	.tsel-box {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 38px;
+		padding-left: 10px;
+		padding-right: 10px;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+	}
+
+	.tsel-text {
+		flex: 1;
+		font-size: 14px;
+		line-height: 20px;
+	}
+
+	.tsel-arrow {
+		width: 0px;
+		height: 0px;
+		border-left-width: 4px;
+		border-left-style: solid;
+		border-left-color: transparent;
+		border-right-width: 4px;
+		border-right-style: solid;
+		border-right-color: transparent;
+		border-top-width: 6px;
+		border-top-style: solid;
+		border-top-color: #909399;
+		margin-left: 8px;
+	}
+
+	.tsel-layer {
+		position: fixed;
+		left: 0px;
+		right: 0px;
+		top: 0px;
+		bottom: 0px;
+		visibility: hidden;
+		pointer-events: none;
+		z-index: 1200;
+	}
+
+	.tsel-mask-bg {
+		position: absolute;
+		left: 0px;
+		right: 0px;
+		top: 0px;
+		bottom: 0px;
+		visibility: hidden;
+		pointer-events: none;
+		background-color: rgba(0, 0, 0, 0.45);
+		opacity: 0;
+	}
+
+	.tsel-panel {
+		position: absolute;
+		left: 0px;
+		right: 0px;
+		top: 1500px;
+		visibility: hidden;
+		width: 100%;
+		border-top-left-radius: 16px;
+		border-top-right-radius: 16px;
+		overflow: hidden;
+	}
+
+	.tsel-drag-zone {
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.tsel-grabber-wrap {
+		height: 22px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.tsel-grabber {
+		width: 36px;
+		height: 5px;
+		border-radius: 3px;
+		background-color: #c0c4cc;
+	}
+
+	.tsel-header {
+		height: 44px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		padding-left: 15px;
+		padding-right: 15px;
+	}
+
+	.tsel-header-side {
+		width: 30px;
+	}
+
+	.tsel-title {
+		flex: 1;
+		font-size: 16px;
+		font-weight: bold;
+		text-align: center;
+	}
+
+	.tsel-close {
+		width: 30px;
+		height: 30px;
+		align-items: flex-end;
+		justify-content: center;
+	}
+
+	.tsel-close-x {
+		font-size: 26px;
+		line-height: 28px;
+	}
+
+	.tsel-search-wrap {
+		padding: 10px 14px 6px 14px;
+		flex-shrink: 0;
+	}
+
+	.tsel-input {
+		height: 36px;
+		padding-left: 10px;
+		padding-right: 10px;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		font-size: 13px;
+	}
+
+	.tsel-scroll {
+		flex: 1;
+		width: 100%;
+	}
+
+	.tsel-list-box {
+		width: 100%;
+	}
+
+	.tsel-root-row {
+		height: 40px;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.tsel-divider {
+		height: 1px;
+		margin-left: 12px;
+		margin-right: 12px;
+		margin-top: 2px;
+		margin-bottom: 2px;
+	}
+
+	.tsel-option {
+		position: relative;
+		height: 40px;
+		width: 100%;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.tsel-guides {
+		flex-direction: row;
+		height: 40px;
+		flex-shrink: 0;
+	}
+
+	.tsel-guide-col {
+		position: relative;
+		width: 20px;
+		height: 40px;
+		flex-shrink: 0;
+	}
+
+	.tsel-guide-vfull {
+		position: absolute;
+		left: 9px;
+		top: 0px;
+		bottom: 0px;
+		width: 2px;
+	}
+
+	.tsel-guide-vlast {
+		position: absolute;
+		left: 9px;
+		top: 0px;
+		height: 20px;
+		width: 2px;
+	}
+
+	.tsel-guide-h {
+		position: absolute;
+		left: 10px;
+		top: 19px;
+		width: 18px;
+		height: 2px;
+	}
+
+	.tsel-dot-box {
+		width: 20px;
+		height: 20px;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.tsel-dot {
+		width: 5px;
+		height: 5px;
+		border-radius: 3px;
+	}
+
+	.tsel-option-label {
+		flex: 1;
+		font-size: 14px;
+		line-height: 20px;
+		margin-left: 8px;
+	}
+
+	.tsel-check {
+		margin-left: 8px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.tsel-empty {
+		padding-top: 40px;
+		padding-bottom: 40px;
+		align-items: center;
+	}
+
+	.tsel-empty-text {
+		font-size: 13px;
+		color: #909399;
+	}
+</style>

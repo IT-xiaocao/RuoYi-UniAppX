@@ -1,0 +1,525 @@
+<template>
+	<view class="are-wrap">
+		<view v-if="showInlineEditor" class="are-root" :style="rootBoxStyle">
+			<rich-editor-toolbar v-if="showToolbar" :status="status" :uploading="uploading" :show-fullscreen="true" @action="onToolAction" @fullscreen="openFullscreen"></rich-editor-toolbar>
+			<view class="are-editor-pad" :style="{ 'background-color': isDark ? '#262626' : '#ffffff' }">
+				<editor
+					:id="editorId"
+					class="are-editor"
+					:placeholder="placeholder"
+					:read-only="disabled"
+					:show-img-size="true"
+					:show-img-toolbar="true"
+					:show-img-resize="true"
+					:style="editorBoxStyle"
+					@ready="onMainReady"
+					@input="onMainInput"
+					@statuschange="onStatusChange"
+				></editor>
+			</view>
+		</view>
+
+		<!-- 全屏编辑模式：大空间排版，支持返回键优先关闭回到表单 -->
+		<view v-if="fullscreen" ref="fullLayerRef" class="are-full-layer" :style="fullLayerStyle">
+			<view class="are-full-header" :style="headerBarStyle">
+				<view class="are-full-side-btn" @click="closeFullscreen">
+					<text class="are-full-side-text" :style="mutedTextStyle">关闭</text>
+				</view>
+				<text class="are-full-title" :style="titleTextStyle">{{ fullscreenTitle }}</text>
+				<view class="are-full-done" @click="closeFullscreen">
+					<text class="are-full-done-text">完成</text>
+				</view>
+			</view>
+			<rich-editor-toolbar v-if="showToolbar" :status="status" :uploading="uploading" :show-fullscreen="false" @action="onToolAction" @fullscreen="openFullscreen"></rich-editor-toolbar>
+			<view class="are-full-editor-pad" :style="{ 'background-color': isDark ? '#262626' : '#ffffff', height: `${fullEditorHeightPx}px` }">
+				<editor
+					v-if="fullMounted"
+					:id="fullEditorId"
+					class="are-full-editor"
+					:placeholder="placeholder"
+					:read-only="disabled"
+					:show-img-size="true"
+					:show-img-toolbar="true"
+					:show-img-resize="true"
+					:style="fullEditorStyle"
+					@ready="onFullReady"
+					@input="onFullInput"
+					@statuschange="onStatusChange"
+				></editor>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { getCurrentInstance, onUnmounted, ref, computed, watch } from 'vue'
+	import { isDark } from '@/store/modules/theme'
+	import { modal } from '@/plugins/modal'
+	import { uploadEditorImage } from '@/utils/upload'
+	import { handleSheetBackPress, pushBackOverlay } from '@/utils/dragSheet'
+	import { normalizeRichHtml } from '@/utils/richText'
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string
+		placeholder?: string
+		height?: number
+		disabled?: boolean
+		showToolbar?: boolean
+		fullscreenTitle?: string
+		showInlineEditor?: boolean
+	}>(), {
+		modelValue: '',
+		placeholder: '请输入内容',
+		height: 230,
+		disabled: false,
+		showToolbar: true,
+		fullscreenTitle: '编辑富文本内容',
+		showInlineEditor: true
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: string]
+	}>()
+
+	const instance = getCurrentInstance()
+	const vmProxy = instance != null ? instance.proxy : null
+
+	let seqSeed = 0
+	const randSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 10000).toString(36)}${++seqSeed}`
+	const editorId = `are-main-${randSuffix}`
+	const fullEditorId = `are-full-${randSuffix}`
+
+	// currentHtml 始终记录组件已知的最新 HTML，用于防止打字时光标被 setContents 重置
+	const currentHtml = ref(props.modelValue || '')
+	const fullscreen = ref(false)
+	const fullMounted = ref(false)
+	const uploading = ref(false)
+	const status = ref<Record<string, any>>({})
+
+	let mainCtx: any = null
+	let fullCtx: any = null
+	let mainInited = false
+	let fullInited = false
+	let disposeBack: (() => void) | null = null
+
+
+	const rootBoxStyle = computed(() => ({
+		'background-color': isDark.value ? '#262626' : '#ffffff',
+		'border-color': isDark.value ? '#3a3a3a' : '#e5e7eb'
+	}))
+
+	const editorBoxStyle = computed(() => ({
+		height: `${props.height}px`,
+		'min-height': `${props.height}px`,
+		'background-color': isDark.value ? '#262626' : '#ffffff',
+		color: isDark.value ? '#e5e7eb' : '#303133',
+		'font-size': '14px',
+		'line-height': '22px'
+	}))
+
+	const winHeight = ref(uni.getWindowInfo().windowHeight)
+	const fullLayerRef = ref<UniElement | null>(null)
+	// 全屏容器真实高度（覆盖层在部分端会盖住原生导航栏，因此直接测量容器高度最准确，避免底部露出空条）
+	const realFullLayerHeight = ref(winHeight.value)
+	onResize(() => {
+		winHeight.value = uni.getWindowInfo().windowHeight
+		measureFullLayer()
+	})
+
+	const measureFullLayer = () => {
+		const el = fullLayerRef.value
+		if (el == null || typeof el.getBoundingClientRectAsync !== 'function') return
+		el.getBoundingClientRectAsync().then((rect: any) => {
+			if (rect != null && rect.height > 0) {
+				realFullLayerHeight.value = Math.round(rect.height)
+			}
+		}).catch(() => {})
+	}
+
+	// 全屏布局严格由三块组成：顶栏 48 + 工具栏 46 + 编辑器区（容器剩余全部高度），无底部栏无上下 margin，绝不溢出或留空
+	const fullEditorHeightPx = computed<number>(() => {
+		const toolbarH = props.showToolbar ? 46 : 0
+		return Math.max(200, realFullLayerHeight.value - 48 - toolbarH)
+	})
+
+	const fullLayerStyle = computed(() => ({
+		'background-color': isDark.value ? '#1b1b1b' : '#f5f7fa'
+	}))
+
+	const headerBarStyle = computed(() => ({
+		'background-color': isDark.value ? '#1e1e1e' : '#ffffff',
+		'border-color': isDark.value ? '#2f2f2f' : '#edf0f5'
+	}))
+
+	const fullEditorStyle = computed(() => ({
+		height: `${fullEditorHeightPx.value}px`,
+		'min-height': `${fullEditorHeightPx.value}px`,
+		width: '100%',
+		'background-color': isDark.value ? '#262626' : '#ffffff',
+		color: isDark.value ? '#e5e7eb' : '#303133',
+		'font-size': '15px',
+		'line-height': '24px'
+	}))
+
+	const mutedTextStyle = computed(() => ({ color: isDark.value ? '#9aa0a6' : '#606266' }))
+	const titleTextStyle = computed(() => ({ color: isDark.value ? '#f3f4f6' : '#303133' }))
+
+	// 创建上下文：先限定在当前组件内查找 #id，失败再退化为全页面查找（editorId 含随机串全局唯一）
+	const createCtx = (id: string, onOk: (ctx: any) => void, retryLeft = 2, useScope = true) => {
+		const opts: any = {
+			id,
+			success: (ctx: any) => {
+				onOk(ctx)
+			},
+			fail: () => {
+				if (useScope && vmProxy != null) {
+					// 部分端组件作用域查找不支持时，降级为页面级唯一 id 查找
+					createCtx(id, onOk, retryLeft, false)
+				} else if (retryLeft > 0) {
+					setTimeout(() => createCtx(id, onOk, retryLeft - 1, false), 200)
+				}
+			}
+		}
+		if (useScope && vmProxy != null) {
+			opts.component = vmProxy
+		}
+		uni.createEditorContextAsync(opts)
+	}
+
+	const safeSetHtml = (ctx: any, html: string) => {
+		if (ctx == null) return
+		ctx.setContents({
+			// 进入编辑器前统一把历史 <font color> 转成标准 <span style="color:...">，防止整段内容丢失
+			html: normalizeRichHtml(html || ''),
+			fail: () => {}
+		})
+	}
+
+	const onMainReady = () => {
+		createCtx(editorId, (ctx) => {
+			mainCtx = ctx
+			safeSetHtml(ctx, currentHtml.value)
+			mainInited = true
+		})
+	}
+
+	const onFullReady = () => {
+		createCtx(fullEditorId, (ctx) => {
+			fullCtx = ctx
+			safeSetHtml(ctx, currentHtml.value)
+			fullInited = true
+		})
+	}
+
+	const applyInput = (e: any, ctx: any) => {
+		if (e != null && e.detail != null && e.detail.html !== undefined) {
+			const html = String(e.detail.html || '')
+			currentHtml.value = html
+			emit('update:modelValue', html)
+		} else if (ctx != null) {
+			ctx.getContents({
+				success: (res: any) => {
+					const html = String(res?.html || '')
+					currentHtml.value = html
+					emit('update:modelValue', html)
+				},
+				fail: () => {}
+			})
+		}
+	}
+
+	const onMainInput = (e: any) => {
+		applyInput(e, mainCtx)
+	}
+
+	const onFullInput = (e: any) => {
+		applyInput(e, fullCtx)
+	}
+
+	const onStatusChange = (e: any) => {
+		if (e != null && e.detail != null) {
+			status.value = e.detail as Record<string, any>
+		}
+	}
+
+	watch(() => props.modelValue, (val) => {
+		const html = val || ''
+		// 仅当外部值与当前编辑内容不一致（如切换了另一个编辑对象）时才回填，防止输入时光标跳动
+		if (html !== currentHtml.value) {
+			currentHtml.value = html
+			if (mainCtx != null && mainInited) {
+				safeSetHtml(mainCtx, html)
+			}
+			if (fullscreen.value && fullCtx != null && fullInited) {
+				safeSetHtml(fullCtx, html)
+			}
+		}
+	})
+
+	const activeCtx = (): any => {
+		return fullscreen.value ? (fullCtx || mainCtx) : mainCtx
+	}
+
+	const insertImageFlow = (ctx: any) => {
+		if (uploading.value || ctx == null) return
+		uni.chooseImage({
+			count: 1,
+			sourceType: ['album', 'camera'],
+			success: (res) => {
+				const paths = res.tempFilePaths
+				const filePath = Array.isArray(paths) && paths.length > 0 ? paths[0] : ''
+				if (filePath === '') return
+				uploading.value = true
+				uploadEditorImage(filePath).then((url) => {
+					ctx.insertImage({ src: url, alt: '' })
+					modal.msg('图片已插入')
+				}).catch(() => {
+					// upload 内部已 toast 失败原因
+				}).finally(() => {
+					uploading.value = false
+				})
+			},
+			fail: () => {}
+		})
+	}
+
+	const onToolAction = (name: string, value?: any) => {
+		const ctx = activeCtx()
+		if (ctx == null) {
+			modal.msg('编辑器正在初始化，请稍候')
+			return
+		}
+		if (props.disabled) return
+
+		switch (name) {
+			case 'bold':
+			case 'italic':
+			case 'underline':
+				// H5 内核 format 对这三项内置自动 toggle；App/MP 同样支持 format(name) 开关
+				ctx.format(name)
+				break
+			case 'header':
+				ctx.format('header', value != null ? value : 2)
+				break
+			case 'body': {
+				// 取消标题格式回到正文段落
+				const offVal: any = false
+				ctx.format('header', offVal)
+				break
+			}
+			case 'align':
+				if (value === 'left') {
+					// #ifdef WEB
+					ctx.format('align', '')
+					// #endif
+					// #ifndef WEB
+					ctx.format('align', 'left')
+					// #endif
+				} else {
+					ctx.format('align', String(value || 'center'))
+				}
+				break
+			case 'color':
+				ctx.format('color', String(value || '#303133'))
+				break
+			case 'list':
+				ctx.format('list', String(value || 'bullet'))
+				break
+			case 'divider':
+				ctx.insertDivider({})
+				break
+			case 'clearFormat':
+				ctx.removeFormat({})
+				break
+			case 'undo':
+				ctx.undo({})
+				break
+			case 'redo':
+				ctx.redo({})
+				break
+			case 'insertImage':
+				insertImageFlow(ctx)
+				break
+			default:
+				break
+		}
+	}
+
+	const openFullscreen = () => {
+		if (fullscreen.value) return
+		// 每次打开全屏编辑器前以当前 modelValue 为准，保证拿到最新正文且初始化只 setContents 一次
+		currentHtml.value = props.modelValue || ''
+		fullMounted.value = false
+		fullCtx = null
+		fullInited = false
+		fullscreen.value = true
+		disposeBack = pushBackOverlay(() => fullscreen.value, () => closeFullscreen())
+		nextTick(() => {
+			fullMounted.value = true
+			measureFullLayer()
+		})
+	}
+
+	const closeFullscreen = () => {
+		if (!fullscreen.value) return
+		const syncBack = (html: string) => {
+			const clean = html || ''
+			currentHtml.value = clean
+			emit('update:modelValue', clean)
+			// 同步回内嵌编辑器，使表单弹窗里立即看到全屏编辑后的结果
+			if (mainCtx != null && mainInited) {
+				safeSetHtml(mainCtx, clean)
+			}
+		}
+		if (fullCtx != null) {
+			fullCtx.getContents({
+				success: (res: any) => {
+					syncBack(String(res?.html || ''))
+				},
+				fail: () => {
+					syncBack(currentHtml.value)
+				}
+			})
+		} else {
+			syncBack(currentHtml.value)
+		}
+		fullscreen.value = false
+		fullMounted.value = false
+		fullCtx = null
+		fullInited = false
+		if (disposeBack != null) {
+			disposeBack()
+			disposeBack = null
+		}
+	}
+
+	// #ifndef MP
+	onBackPress((): boolean => {
+		return handleSheetBackPress()
+	})
+	// #endif
+
+	// 供父组件在提交表单前强制同步一次最新 HTML（含防抖末段文本）
+	const getHtml = (): Promise<string> => {
+		const ctx = activeCtx()
+		if (ctx == null) {
+			return Promise.resolve(currentHtml.value)
+		}
+		return new Promise<string>((resolve) => {
+			ctx.getContents({
+				success: (res: any) => {
+					const html = String(res?.html || '')
+					currentHtml.value = html
+					emit('update:modelValue', html)
+					resolve(html)
+				},
+				fail: () => {
+					resolve(currentHtml.value)
+				}
+			})
+		})
+	}
+
+	onUnmounted(() => {
+		if (disposeBack != null) {
+			disposeBack()
+			disposeBack = null
+		}
+	})
+
+	defineExpose({
+		getHtml,
+		openFullscreen,
+		closeFullscreen
+	})
+</script>
+
+<style>
+	.are-wrap {
+		width: 100%;
+	}
+
+	.are-root {
+		width: 100%;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		overflow: hidden;
+	}
+
+	.are-editor-pad {
+		width: 100%;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.are-editor {
+		width: 100%;
+	}
+
+	.are-full-layer {
+		position: fixed;
+		left: 0px;
+		right: 0px;
+		top: 0px;
+		bottom: 0px;
+		z-index: 1600;
+		flex-direction: column;
+	}
+
+	.are-full-header {
+		height: 48px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		flex-shrink: 0;
+	}
+
+	.are-full-side-btn {
+		width: 60px;
+		height: 34px;
+		justify-content: center;
+	}
+
+	.are-full-side-text {
+		font-size: 14px;
+		line-height: 20px;
+	}
+
+	.are-full-title {
+		flex: 1;
+		font-size: 16px;
+		line-height: 22px;
+		font-weight: bold;
+		text-align: center;
+	}
+
+	.are-full-done {
+		width: 60px;
+		height: 32px;
+		border-radius: 16px;
+		background-color: #3c96f3;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.are-full-done-text {
+		font-size: 14px;
+		line-height: 20px;
+		color: #ffffff;
+	}
+
+	.are-full-editor-pad {
+		width: 100%;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.are-full-editor {
+		width: 100%;
+	}
+</style>

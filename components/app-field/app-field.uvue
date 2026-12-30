@@ -1,0 +1,139 @@
+<template>
+	<uni-forms-item
+		:name="name"
+		:label="label"
+		:required="required"
+		:label-width="effectiveLabelWidth"
+		:label-position="effectiveLabelPosition"
+		:class="isDark ? 'af-label-dark' : 'af-label-light'"
+		:label-class="isDark ? 'af-label-dark' : 'af-label-light'"
+	>
+		<slot v-if="hasDefaultSlot"></slot>
+		<uni-easyinput
+			v-else
+			v-model="innerValue"
+			:type="type"
+			:placeholder="placeholderText"
+			:maxlength="maxlength"
+			:clearable="clearable"
+			:password-icon="type === 'password'"
+			:disabled="disabled"
+			confirm-type="done"
+			:class="isDark ? 'af-box-dark af-input-dark' : 'af-box-light af-input-light'"
+			:input-class="isDark ? 'af-input-dark' : 'af-input-light'"
+			placeholder-class="af-placeholder"
+			@confirm="onConfirm"
+			@clear="onClear"
+		></uni-easyinput>
+	</uni-forms-item>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string | number
+		label?: string
+		name?: string
+		required?: boolean
+		type?: string
+		placeholder?: string
+		maxlength?: number
+		clearable?: boolean
+		disabled?: boolean
+		labelWidth?: string
+		labelPosition?: string
+	}>(), {
+		modelValue: '',
+		label: '',
+		name: '',
+		required: false,
+		type: 'text',
+		placeholder: '',
+		maxlength: -1,
+		clearable: true,
+		disabled: false,
+		labelWidth: '80px',
+		labelPosition: 'left'
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: any]
+		confirm: [value: any]
+		clear: []
+	}>()
+
+	const slots = useSlots()
+	const hasDefaultSlot = computed<boolean>(() => slots.default != null)
+
+	const innerValue = computed<string | number>({
+		get: () => props.modelValue,
+		set: (val: string | number) => emit('update:modelValue', val)
+	})
+
+	const placeholderText = computed<string>(() => {
+		if (props.placeholder !== '') {
+			return props.placeholder
+		}
+		return props.label !== '' ? `请输入${props.label}` : '请输入'
+	})
+
+	// 多行文本框采用标签在上、整行输入框在下的布局，长文本更好输入
+	const effectiveLabelPosition = computed<string>(() => {
+		return props.type === 'textarea' ? 'top' : props.labelPosition
+	})
+	const effectiveLabelWidth = computed<string>(() => {
+		return props.type === 'textarea' ? '0px' : props.labelWidth
+	})
+
+	const onConfirm = (val: any) => {
+		emit('confirm', val)
+	}
+
+	const onClear = () => {
+		emit('clear')
+	}
+</script>
+
+<style>
+	/*
+	 * 表单标签、输入框文字、输入框盒子背景/边框全部定义在 app-field 自身作用域内：
+	 * styleIsolationVersion 2 下 App.uvue 的全局类不会匹配嵌套组件里的 uni-easyinput 根节点，必须放这里
+	 */
+	.af-box-light {
+		background-color: #ffffff !important;
+		border-color: #e5e7eb !important;
+		border-radius: 8px !important;
+	}
+
+	.af-box-dark {
+		background-color: #262626 !important;
+		border-color: #3a3a3a !important;
+		border-radius: 8px !important;
+	}
+
+	.af-label-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.af-label-dark {
+		color: #e5e7eb !important;
+		font-size: 14px;
+	}
+
+	.af-input-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.af-input-dark {
+		color: #f3f4f6 !important;
+		font-size: 14px;
+	}
+
+	.af-placeholder {
+		color: #909399 !important;
+		font-size: 14px;
+	}
+</style>

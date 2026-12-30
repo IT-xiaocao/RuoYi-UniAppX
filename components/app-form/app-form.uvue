@@ -1,0 +1,62 @@
+<template>
+	<uni-forms
+		ref="innerFormRef"
+		v-model="formModel"
+		:rules="rules"
+		:label-width="labelWidth"
+		label-position="left"
+		err-show-type="undertext"
+		:border="false"
+	>
+		<slot></slot>
+	</uni-forms>
+</template>
+
+<script setup lang="ts">
+	const props = withDefaults(defineProps<{
+		modelValue?: Record<string, any>
+		rules?: Record<string, any>
+		labelWidth?: string
+	}>(), {
+		modelValue: () => ({}),
+		rules: () => ({}),
+		labelWidth: '80px'
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: Record<string, any>]
+	}>()
+
+	const innerFormRef = ref<any>(null)
+
+	const formModel = computed<Record<string, any>>({
+		get: () => props.modelValue,
+		set: (val: Record<string, any>) => emit('update:modelValue', val)
+	})
+
+	const validate = (keepItem?: any): Promise<any> => {
+		if (innerFormRef.value == null) {
+			return Promise.reject(new Error('表单尚未挂载'))
+		}
+		return innerFormRef.value.validate(keepItem)
+	}
+
+	const clearValidate = (names?: any) => {
+		innerFormRef.value?.clearValidate(names)
+	}
+
+	const setRules = (rules: Record<string, any>) => {
+		innerFormRef.value?.setRules(rules)
+	}
+
+	const resetFields = () => {
+		innerFormRef.value?.resetFields()
+	}
+
+	defineExpose({
+		validate,
+		clearValidate,
+		setRules,
+		resetFields
+	})
+</script>

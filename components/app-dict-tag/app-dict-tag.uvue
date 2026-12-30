@@ -1,0 +1,79 @@
+<template>
+	<text class="adt-tag" :style="tagStyle">{{ labelText }}</text>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { loadDictOptions, normalizeOptions, PickerOption } from '@/utils/dict'
+
+	const props = withDefaults(defineProps<{
+		value?: string | number
+		options?: any[]
+		dictType?: string
+		tagType?: string
+	}>(), {
+		value: '',
+		options: () => [],
+		dictType: '',
+		tagType: ''
+	})
+
+	const remoteOptions = ref<PickerOption[]>([])
+
+	watch(() => props.dictType, (type: string) => {
+		if (type !== '') {
+			loadDictOptions(type).then((list) => {
+				remoteOptions.value = list
+			}).catch(() => {})
+		} else {
+			remoteOptions.value = []
+		}
+	}, { immediate: true })
+
+	const allOptions = computed<PickerOption[]>(() => {
+		if (props.options.length > 0) {
+			return normalizeOptions(props.options)
+		}
+		return remoteOptions.value
+	})
+
+	const matched = computed<PickerOption | undefined>(() => {
+		const current = props.value !== undefined && props.value !== null ? String(props.value) : ''
+		return allOptions.value.find((item) => String(item.value) === current)
+	})
+
+	const labelText = computed<string>(() => {
+		if (matched.value !== undefined) {
+			return matched.value.label
+		}
+		return props.value !== undefined && props.value !== null && props.value !== '' ? String(props.value) : '-'
+	})
+
+	const tagStyle = computed(() => {
+		const raw = props.tagType !== '' ? props.tagType : (matched.value?.listClass || '')
+		const kind = raw === 'success' ? 'success' : (raw === 'warning' ? 'warning' : (raw === 'danger' ? 'danger' : (raw === 'info' ? 'info' : 'primary')))
+		if (kind === 'success') {
+			return { 'background-color': isDark.value ? '#1d2f1d' : '#f0f9eb', color: isDark.value ? '#85ce61' : '#529b2e' }
+		}
+		if (kind === 'warning') {
+			return { 'background-color': isDark.value ? '#332918' : '#fdf6ec', color: isDark.value ? '#ebb563' : '#d48806' }
+		}
+		if (kind === 'danger') {
+			return { 'background-color': isDark.value ? '#351f22' : '#fef0f0', color: isDark.value ? '#f78989' : '#f56c6c' }
+		}
+		if (kind === 'info') {
+			return { 'background-color': isDark.value ? '#2b2b30' : '#f4f4f5', color: isDark.value ? '#b0b6bf' : '#909399' }
+		}
+		return { 'background-color': isDark.value ? '#1d2d40' : '#edf5ff', color: isDark.value ? '#66b1ff' : '#3c96f3' }
+	})
+</script>
+
+<style>
+	.adt-tag {
+		font-size: 11px;
+		line-height: 18px;
+		padding: 1px 8px;
+		border-radius: 10px;
+		text-align: center;
+	}
+</style>

@@ -1,0 +1,304 @@
+<template>
+	<view ref="layerRef" class="afs-layer">
+		<view ref="maskRef" class="afs-mask-bg" @click="closeSheet"></view>
+		<view
+			ref="panelRef"
+			class="afs-panel"
+			:style="panelStyle"
+			@touchstart="onTouchStart"
+			@touchmove="onTouchMove"
+			@touchend="onTouchEnd"
+			@touchcancel="onTouchEnd"
+		>
+			<view class="afs-drag-zone" @touchstart="onHandleTouchStart">
+				<view class="afs-grabber-wrap">
+					<view class="afs-grabber"></view>
+				</view>
+				<view class="afs-header" :style="headerStyle">
+					<view class="afs-header-side"></view>
+					<text class="afs-title" :style="titleStyle">{{ title }}</text>
+					<view class="afs-close" @click="closeSheet">
+						<text class="afs-close-x" :style="closeStyle">×</text>
+					</view>
+				</view>
+			</view>
+			<scroll-view
+				ref="bodyScrollRef"
+				:direction="scrollDirection"
+				class="afs-body"
+				:style="{ height: `${bodyHeightPx}px` }"
+				@scroll="onBodyScroll"
+			>
+				<view v-if="contentRender" class="afs-body-pad">
+					<slot></slot>
+				</view>
+			</scroll-view>
+			<view v-if="contentRender && footerMode !== 'none'" class="afs-footer" :style="footerStyle">
+				<view v-if="footerMode === 'close'" class="afs-btn-primary" @click="closeSheet">
+					<text class="afs-btn-primary-text">关闭</text>
+				</view>
+				<view v-else class="afs-footer-row">
+					<view class="afs-btn-cancel" :style="cancelBtnStyle" @click="closeSheet">
+						<text class="afs-btn-cancel-text" :style="cancelTextStyle">取消</text>
+					</view>
+					<view class="afs-btn-primary afs-btn-ok" :style="okBtnStyle" @click="onSubmit">
+						<text class="afs-btn-primary-text">{{ submitting ? '提交中...' : submitText }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { useDragClose, handleSheetBackPress } from '@/utils/dragSheet'
+
+	const props = withDefaults(defineProps<{
+		modelValue?: boolean
+		title?: string
+		submitting?: boolean
+		submitText?: string
+		footerMode?: string
+		heightRatio?: number
+	}>(), {
+		modelValue: false,
+		title: '',
+		submitting: false,
+		submitText: '保存',
+		footerMode: 'confirm',
+		heightRatio: 0.8
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: boolean]
+		submit: []
+		close: []
+	}>()
+
+	const windowHeight = ref(uni.getWindowInfo().windowHeight)
+	onResize(() => {
+		windowHeight.value = uni.getWindowInfo().windowHeight
+	})
+
+	const panelHeight = computed<number>(() => Math.round(Math.max(300, windowHeight.value * props.heightRatio)))
+	// 固定头部高 64px（把手区 20 + 标题栏 44），固定底部按钮栏高 80px；
+	// scroll-view 绑定明确像素高度，避免长内容把滚动区撑高后将底部按钮挤出面板裁剪区导致无法滚动与显示不全
+	const bodyHeightPx = computed<number>(() => {
+		const footerH = props.footerMode !== 'none' ? 80 : 0
+		return Math.max(120, panelHeight.value - 64 - footerH)
+	})
+
+	const {
+		layerRef,
+		maskRef,
+		panelRef,
+		bodyScrollRef,
+		contentRender,
+		scrollDirection,
+		closeWithAnimation,
+		onBodyScroll,
+		onHandleTouchStart,
+		onTouchStart,
+		onTouchMove,
+		onTouchEnd
+	} = useDragClose({
+		getVisible: () => props.modelValue,
+		panelHeight: () => panelHeight.value,
+		canClose: () => !props.submitting,
+		requestClose: () => {
+			emit('update:modelValue', false)
+			emit('close')
+		}
+	})
+
+	// #ifndef MP
+	// 系统返回键/手势返回：优先关闭当前打开的弹窗，拦截页面直接返回上一级
+	onBackPress((options: any): boolean => {
+		if (options != null && options.from === 'navigateBack') {
+			return false
+		}
+		return handleSheetBackPress()
+	})
+	// #endif
+
+	const closeSheet = () => {
+		if (props.submitting) {
+			return
+		}
+		closeWithAnimation()
+	}
+
+	// 注意：top / transform / visibility / transition 由拖拽控制器命令式 setProperty 管理，
+	// 这里只绑定尺寸和主题背景色，避免 Vue 重渲染时覆盖原生 transition 状态导致闪屏
+	const panelStyle = computed(() => {
+		return {
+			height: `${panelHeight.value}px`,
+			'background-color': isDark.value ? '#1e1e1e' : '#ffffff'
+		}
+	})
+
+	const headerStyle = computed(() => ({ 'border-bottom-color': isDark.value ? '#2d2d2d' : '#eaeef1' }))
+	const footerStyle = computed(() => ({ 'border-top-color': isDark.value ? '#2d2d2d' : '#eaeef1' }))
+	const titleStyle = computed(() => ({ color: isDark.value ? '#e5e7eb' : '#303133' }))
+	const closeStyle = computed(() => ({ color: isDark.value ? '#9aa0a6' : '#909399' }))
+	const cancelBtnStyle = computed(() => ({ 'background-color': isDark.value ? '#2a2a2a' : '#f2f3f5' }))
+	const cancelTextStyle = computed(() => ({ color: isDark.value ? '#d1d5db' : '#606266' }))
+	const okBtnStyle = computed(() => ({ opacity: props.submitting ? 0.6 : 1 }))
+
+	const onSubmit = () => {
+		if (props.submitting) {
+			return
+		}
+		emit('submit')
+	}
+</script>
+
+<style>
+	.afs-layer {
+		position: fixed;
+		left: 0px;
+		right: 0px;
+		top: 0px;
+		bottom: 0px;
+		visibility: hidden;
+		pointer-events: none;
+		z-index: 999;
+	}
+
+	.afs-mask-bg {
+		position: absolute;
+		left: 0px;
+		right: 0px;
+		top: 0px;
+		bottom: 0px;
+		visibility: hidden;
+		pointer-events: none;
+		background-color: rgba(0, 0, 0, 0.45);
+		opacity: 0;
+	}
+
+	.afs-panel {
+		position: absolute;
+		left: 0px;
+		right: 0px;
+		top: 1500px;
+		visibility: hidden;
+		width: 100%;
+		border-top-left-radius: 16px;
+		border-top-right-radius: 16px;
+		overflow: hidden;
+	}
+
+	.afs-drag-zone {
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.afs-grabber-wrap {
+		height: 20px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.afs-grabber {
+		width: 36px;
+		height: 5px;
+		border-radius: 3px;
+		background-color: #c0c4cc;
+	}
+
+	.afs-header {
+		height: 44px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		padding-left: 15px;
+		padding-right: 15px;
+	}
+
+	.afs-header-side {
+		width: 30px;
+	}
+
+	.afs-title {
+		flex: 1;
+		font-size: 16px;
+		font-weight: bold;
+		text-align: center;
+	}
+
+	.afs-close {
+		width: 30px;
+		height: 30px;
+		align-items: flex-end;
+		justify-content: center;
+	}
+
+	.afs-close-x {
+		font-size: 26px;
+		line-height: 28px;
+	}
+
+	.afs-body {
+		width: 100%;
+		flex-shrink: 0;
+	}
+
+	.afs-body-pad {
+		padding: 6px 14px 20px 14px;
+	}
+
+	.afs-footer {
+		height: 80px;
+		padding-top: 10px;
+		padding-bottom: 30px;
+		padding-left: 15px;
+		padding-right: 15px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		flex-shrink: 0;
+	}
+
+	.afs-footer-row {
+		flex-direction: row;
+	}
+
+	.afs-btn-primary {
+		height: 40px;
+		border-radius: 20px;
+		background-color: #3c96f3;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.afs-btn-ok {
+		flex: 1;
+		margin-left: 10px;
+	}
+
+	.afs-btn-primary-text {
+		font-size: 15px;
+		line-height: 20px;
+		color: #ffffff;
+		text-align: center;
+		transform: translateY(-1px);
+	}
+
+	.afs-btn-cancel {
+		flex: 1;
+		height: 40px;
+		border-radius: 20px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.afs-btn-cancel-text {
+		font-size: 15px;
+		line-height: 20px;
+		text-align: center;
+		transform: translateY(-1px);
+	}
+</style>

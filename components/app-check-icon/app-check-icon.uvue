@@ -1,0 +1,50 @@
+<template>
+	<view class="aci-wrap" :style="wrapStyle">
+		<view class="aci-tick" :style="tickStyle"></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const props = withDefaults(defineProps<{
+		color?: string
+		size?: number
+	}>(), {
+		color: '#ffffff',
+		size: 14
+	})
+
+	const wrapStyle = computed(() => ({
+		width: `${props.size}px`,
+		height: `${props.size}px`
+	}))
+
+	// 纯 CSS 边框 L 形旋转 -45° 形成标准矢量对勾，比文本根号字符清晰美观
+	const tickStyle = computed(() => {
+		const w = Math.round(props.size * 0.92)
+		const h = Math.round(props.size * 0.5)
+		return {
+			width: `${w}px`,
+			height: `${h}px`,
+			'border-left-color': props.color,
+			'border-bottom-color': props.color,
+			'margin-top': `${-Math.round(props.size * 0.14)}px`
+		}
+	})
+</script>
+
+<style>
+	.aci-wrap {
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.aci-tick {
+		border-left-width: 2px;
+		border-left-style: solid;
+		border-bottom-width: 2px;
+		border-bottom-style: solid;
+		transform: rotate(-45deg);
+	}
+</style>

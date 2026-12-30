@@ -1,0 +1,108 @@
+<template>
+	<picker class="app-picker-root" mode="selector" :range="options" range-key="label" :value="selectedIndex" :disabled="disabled" @change="onPick">
+		<view class="app-picker-box" :style="boxStyle">
+			<text class="app-picker-text" :style="textStyle">{{ displayText !== '' ? displayText : placeholder }}</text>
+			<view class="app-picker-arrow"></view>
+		</view>
+	</picker>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { PickerOption } from '@/utils/dict'
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string | number
+		options?: PickerOption[]
+		placeholder?: string
+		disabled?: boolean
+	}>(), {
+		modelValue: '',
+		options: () => [],
+		placeholder: '请选择',
+		disabled: false
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: string | number]
+		change: [value: string | number]
+	}>()
+
+	const currentValue = computed<string>(() => {
+		return props.modelValue !== undefined && props.modelValue !== null ? String(props.modelValue) : ''
+	})
+
+	const matchedOption = computed<PickerOption | undefined>(() => {
+		return props.options.find((item) => String(item.value) === currentValue.value)
+	})
+
+	const selectedIndex = computed<number>(() => {
+		const idx = props.options.findIndex((item) => String(item.value) === currentValue.value)
+		return idx >= 0 ? idx : 0
+	})
+
+	const displayText = computed<string>(() => matchedOption.value ? matchedOption.value.label : '')
+
+	const boxStyle = computed(() => {
+		return {
+			'background-color': isDark.value ? '#262626' : '#ffffff',
+			'border-color': isDark.value ? '#3a3a3a' : '#e5e7eb'
+		}
+	})
+
+	const textStyle = computed(() => {
+		const color = displayText.value !== '' ? (isDark.value ? '#e5e7eb' : '#303133') : '#909399'
+		return { color }
+	})
+
+	const onPick = (e: any) => {
+		if (props.disabled) {
+			return
+		}
+		const idx = Number(e.detail.value)
+		const opt = props.options[idx]
+		if (opt !== undefined) {
+			emit('update:modelValue', opt.value)
+			emit('change', opt.value)
+		}
+	}
+</script>
+
+<style>
+	.app-picker-root {
+		width: 100%;
+	}
+
+	.app-picker-box {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 38px;
+		padding-left: 10px;
+		padding-right: 10px;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+	}
+
+	.app-picker-text {
+		flex: 1;
+		font-size: 14px;
+		line-height: 20px;
+	}
+
+	.app-picker-arrow {
+		width: 0px;
+		height: 0px;
+		border-left-width: 4px;
+		border-left-style: solid;
+		border-left-color: transparent;
+		border-right-width: 4px;
+		border-right-style: solid;
+		border-right-color: transparent;
+		border-top-width: 6px;
+		border-top-style: solid;
+		border-top-color: #909399;
+		margin-left: 8px;
+	}
+</style>

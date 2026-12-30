@@ -1,0 +1,417 @@
+<template>
+	<view class="atl-root">
+		<view v-for="group in groups" :key="group.key" class="atl-group" :style="groupBoxStyle">
+			<view v-for="row in group.items" :key="row._key" class="atl-row">
+				<!-- 树形分支导轨：绝对定位贯穿整行（含详情与操作区），保证上下行竖线连续不断 -->
+				<view v-if="row._level > 0" class="atl-guides">
+					<view v-for="(showLine, gi) in row._guides" :key="'g' + gi" class="atl-guide-col">
+						<view v-if="showLine" class="atl-guide-v-full" :style="lineStyle"></view>
+					</view>
+					<view class="atl-guide-col">
+						<view :class="row._isLast ? 'atl-guide-v-last' : 'atl-guide-v-full'" :style="lineStyle"></view>
+						<view :class="row._hasChildren ? 'atl-guide-h' : 'atl-guide-h-leaf'" :style="lineStyle"></view>
+					</view>
+				</view>
+				<!-- 根节点展开时：在卡片头下方的详情/按钮区左侧延续竖线，无缝连接第一行子节点 -->
+				<view v-if="row._level === 0 && row._expanded && row._hasChildren" class="atl-root-cont-line" :style="lineStyle"></view>
+
+				<!-- 主行：点击非交互区域也可切换展开/收起 -->
+				<view class="atl-main" @click="onMainTap(row)">
+					<!-- 主行内导轨宽度占位，使箭头/图标位置不变且不被绝对定位导轨遮挡 -->
+					<view v-if="row._level > 0" class="atl-guide-space" :style="{ width: `${row._level * 24}px` }"></view>
+
+					<!-- 展开/收起纯 CSS 三角箭头（24px 符号盒中心与子级竖线同轴） -->
+					<view class="atl-arrow-box" @click.stop="onArrowTap(row)">
+						<view v-if="row._hasChildren" class="atl-arrow-inner" :style="arrowWrapStyle(row)">
+							<view class="atl-tri" :style="{ 'border-left-color': arrowColor }"></view>
+						</view>
+					</view>
+
+					<!-- 节点小图标（纯 CSS 绘制，无字体依赖） -->
+					<view class="atl-icon-box">
+						<slot name="icon" :row="row">
+							<view v-if="iconKindOf(row) === 'folder-blue' || iconKindOf(row) === 'folder-orange'" class="ticon-folder">
+								<view class="ticon-folder-tab" :style="{ 'background-color': iconKindOf(row) === 'folder-orange' ? '#fbbf24' : '#60a5fa' }"></view>
+								<view class="ticon-folder-body" :style="{ 'background-color': iconKindOf(row) === 'folder-orange' ? '#f59e0b' : '#3c96f3' }"></view>
+							</view>
+							<view v-else-if="iconKindOf(row) === 'doc'" class="ticon-doc">
+								<view class="ticon-doc-line"></view>
+								<view class="ticon-doc-line ticon-doc-line-second"></view>
+							</view>
+							<view v-else class="ticon-btn">
+								<view class="ticon-btn-core"></view>
+							</view>
+						</slot>
+					</view>
+
+					<!-- 标题与紧随标签 -->
+					<view class="atl-title-wrap">
+						<text class="atl-title" :style="titleStyle(row)">{{ row[labelKey] }}</text>
+						<view v-if="showBadge" class="atl-badge-box">
+							<slot name="badge" :row="row"></slot>
+						</view>
+					</view>
+
+					<!-- 右侧状态 -->
+					<view v-if="showRight" class="atl-right-box">
+						<slot name="right" :row="row"></slot>
+					</view>
+				</view>
+
+				<!-- 详情区：左边距与标题文字严格对齐 -->
+				<view v-if="showDetail" class="atl-detail-box" :style="bodyIndentStyle(row)">
+					<slot name="detail" :row="row"></slot>
+				</view>
+
+				<!-- 操作区：左边距与标题文字严格对齐 -->
+				<view v-if="showActions" class="atl-actions-box" :style="bodyIndentStyle(row)">
+					<slot name="actions" :row="row"></slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+	import { flattenVisibleTree } from '@/utils/tree'
+
+	type TreeGroup = {
+		key: string
+		items: any[]
+	}
+
+	const props = withDefaults(defineProps<{
+		rows?: any[]
+		idKey?: string
+		labelKey?: string
+		expandedKeys?: string[]
+		iconField?: string
+		showBadge?: boolean
+		showRight?: boolean
+		showDetail?: boolean
+		showActions?: boolean
+	}>(), {
+		rows: () => [],
+		idKey: 'id',
+		labelKey: 'label',
+		expandedKeys: () => [],
+		iconField: '',
+		showBadge: false,
+		showRight: false,
+		showDetail: false,
+		showActions: false
+	})
+
+	const emit = defineEmits<{
+		'update:expandedKeys': [keys: string[]]
+	}>()
+
+	const visibleRows = computed(() => flattenVisibleTree(props.rows, props.idKey, props.expandedKeys))
+
+	// 按顶级节点（_level === 0）分组，每个顶级节点一张独立面板，子树在内部连续画线
+	const groups = computed<TreeGroup[]>(() => {
+		const list: TreeGroup[] = []
+		visibleRows.value.forEach((row) => {
+			if (row._level === 0 || list.length === 0) {
+				list.push({ key: row._key, items: [row] })
+			} else {
+				list[list.length - 1].items.push(row)
+			}
+		})
+		return list
+	})
+
+	const toggleExpand = (key: string) => {
+		const cur = props.expandedKeys
+		const idx = cur.indexOf(key)
+		const next = cur.slice()
+		if (idx >= 0) {
+			next.splice(idx, 1)
+		} else {
+			next.push(key)
+		}
+		emit('update:expandedKeys', next)
+	}
+
+	const onArrowTap = (row: any) => {
+		if (row._hasChildren) {
+			toggleExpand(row._key)
+		}
+	}
+
+	const onMainTap = (row: any) => {
+		if (row._hasChildren) {
+			toggleExpand(row._key)
+		}
+	}
+
+	// 图标种类：iconField 指定字段（如 menuType M/C/F），否则按层级与是否有子级自动判断
+	const iconKindOf = (row: any): string => {
+		if (props.iconField !== '') {
+			const v = String(row[props.iconField] ?? '')
+			if (v === 'M') return 'folder-orange'
+			if (v === 'C') return 'doc'
+			if (v === 'F') return 'btn'
+		}
+		if (row._level === 0 || row._hasChildren) return 'folder-blue'
+		return 'doc'
+	}
+
+	// 颜色全部由 isDark 直接驱动，避免跨组件 CSS 变量继承差异
+	const groupBoxStyle = computed(() => ({
+		'background-color': isDark.value ? '#1e1e1e' : '#ffffff',
+		'border-color': isDark.value ? '#2f2f2f' : '#edf0f5'
+	}))
+	const lineStyle = computed(() => ({
+		'background-color': isDark.value ? '#414854' : '#d6dfe9'
+	}))
+	const arrowColor = computed(() => isDark.value ? '#9ca3af' : '#64748b')
+
+	const titleStyle = (row: any) => ({
+		color: isDark.value ? '#e5e7eb' : '#303133',
+		'font-weight': row._level === 0 || row._hasChildren ? 'bold' : 'normal',
+		'font-size': row._level === 0 ? '15px' : '14px'
+	})
+
+	const arrowWrapStyle = (row: any) => ({
+		transform: row._expanded ? 'rotate(90deg)' : 'rotate(0deg)'
+	})
+
+	// 主行标题左边缘相对行内容区起点的距离：导轨列宽(24*level) + 箭头盒(24) + 图标盒(24)
+	const titleOffset = (row: any): number => (row._level > 0 ? row._level * 24 : 0) + 48
+
+	const bodyIndentStyle = (row: any) => ({
+		'margin-left': `${titleOffset(row)}px`
+	})
+</script>
+
+<style>
+	.atl-root {
+		width: 100%;
+		padding-top: 4px;
+		padding-bottom: 8px;
+	}
+
+	.atl-group {
+		margin: 6px 12px 8px 12px;
+		border-radius: 12px;
+		border-width: 1px;
+		border-style: solid;
+		overflow: hidden;
+		padding-top: 4px;
+		padding-bottom: 4px;
+	}
+
+	.atl-row {
+		position: relative;
+		width: 100%;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.atl-main {
+		min-height: 40px;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.atl-guide-space {
+		height: 1px;
+		flex-shrink: 0;
+	}
+
+	.atl-guides {
+		position: absolute;
+		left: 12px;
+		top: 0px;
+		bottom: 0px;
+		flex-direction: row;
+	}
+
+	.atl-root-cont-line {
+		position: absolute;
+		left: 23px;
+		top: 26px;
+		bottom: 0px;
+		width: 2px;
+	}
+
+	.atl-guide-col {
+		position: relative;
+		width: 24px;
+		height: 100%;
+		flex-shrink: 0;
+	}
+
+	.atl-guide-v-full {
+		position: absolute;
+		left: 11px;
+		top: 0px;
+		bottom: 0px;
+		width: 2px;
+	}
+
+	.atl-guide-v-last {
+		position: absolute;
+		left: 11px;
+		top: 0px;
+		height: 20px;
+		width: 2px;
+	}
+
+	.atl-guide-h {
+		position: absolute;
+		left: 12px;
+		top: 19px;
+		width: 18px;
+		height: 2px;
+	}
+
+	.atl-guide-h-leaf {
+		position: absolute;
+		left: 12px;
+		top: 19px;
+		width: 41px;
+		height: 2px;
+	}
+
+	.atl-arrow-box {
+		width: 24px;
+		height: 32px;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.atl-arrow-inner {
+		width: 24px;
+		height: 24px;
+		align-items: center;
+		justify-content: center;
+		transition-property: transform;
+		transition-duration: 200ms;
+		transition-timing-function: ease-out;
+	}
+
+	.atl-tri {
+		width: 0px;
+		height: 0px;
+		border-top-width: 5px;
+		border-top-style: solid;
+		border-top-color: transparent;
+		border-bottom-width: 5px;
+		border-bottom-style: solid;
+		border-bottom-color: transparent;
+		border-left-width: 8px;
+		border-left-style: solid;
+		margin-left: 3px;
+	}
+
+	.atl-icon-box {
+		width: 24px;
+		height: 24px;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.ticon-folder {
+		position: relative;
+		width: 16px;
+		height: 14px;
+	}
+
+	.ticon-folder-tab {
+		position: absolute;
+		left: 0px;
+		top: 0px;
+		width: 7px;
+		height: 4px;
+		border-top-left-radius: 2px;
+		border-top-right-radius: 2px;
+	}
+
+	.ticon-folder-body {
+		position: absolute;
+		left: 0px;
+		top: 2px;
+		width: 16px;
+		height: 12px;
+		border-radius: 3px;
+	}
+
+	.ticon-doc {
+		width: 13px;
+		height: 15px;
+		border-radius: 3px;
+		background-color: #3c96f3;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.ticon-doc-line {
+		width: 7px;
+		height: 1.5px;
+		border-radius: 1px;
+		background-color: #ffffff;
+	}
+
+	.ticon-doc-line-second {
+		margin-top: 2px;
+	}
+
+	.ticon-btn {
+		width: 13px;
+		height: 13px;
+		border-radius: 4px;
+		background-color: #b8c2d0;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.ticon-btn-core {
+		width: 5px;
+		height: 5px;
+		border-radius: 1.5px;
+		background-color: #ffffff;
+	}
+
+	.atl-title-wrap {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		padding-left: 0px;
+		padding-right: 4px;
+	}
+
+	.atl-title {
+		line-height: 22px;
+	}
+
+	.atl-badge-box {
+		margin-left: 6px;
+		margin-top: 2px;
+		margin-bottom: 2px;
+	}
+
+	.atl-right-box {
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.atl-detail-box {
+		padding-top: 0px;
+		padding-bottom: 2px;
+	}
+
+	.atl-actions-box {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		padding-top: 0px;
+		padding-bottom: 8px;
+	}
+</style>

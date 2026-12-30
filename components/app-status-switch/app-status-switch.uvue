@@ -1,0 +1,86 @@
+<template>
+	<view class="ass-wrap" @click="onToggle">
+		<view class="ass-track" :style="trackStyle">
+			<view class="ass-thumb" :style="thumbStyle"></view>
+		</view>
+		<text v-if="showLabel" class="ass-label" :style="labelStyle">{{ checked ? activeText : inactiveText }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { modal } from '@/plugins/modal'
+
+	const props = withDefaults(defineProps<{
+		checked?: boolean
+		disabled?: boolean
+		confirmText?: string
+		activeText?: string
+		inactiveText?: string
+		showLabel?: boolean
+	}>(), {
+		checked: false,
+		disabled: false,
+		confirmText: '',
+		activeText: '正常',
+		inactiveText: '停用',
+		showLabel: true
+	})
+
+	const emit = defineEmits<{
+		change: [nextChecked: boolean]
+	}>()
+
+	const trackStyle = computed(() => ({
+		'background-color': props.disabled ? '#c0c4cc' : (props.checked ? '#3c96f3' : '#d0d5dd')
+	}))
+
+	const thumbStyle = computed(() => ({
+		'margin-left': props.checked ? '22px' : '2px'
+	}))
+
+	const labelStyle = computed(() => ({
+		color: props.checked ? (props.disabled ? '#909399' : '#3c96f3') : '#909399'
+	}))
+
+	const onToggle = () => {
+		if (props.disabled) {
+			return
+		}
+		if (props.confirmText !== '') {
+			modal.confirm(props.confirmText).then((ok) => {
+				if (ok) {
+					emit('change', !props.checked)
+				}
+			})
+		} else {
+			emit('change', !props.checked)
+		}
+	}
+</script>
+
+<style>
+	.ass-wrap {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ass-track {
+		width: 44px;
+		height: 24px;
+		border-radius: 12px;
+		justify-content: center;
+	}
+
+	.ass-thumb {
+		width: 20px;
+		height: 20px;
+		border-radius: 10px;
+		background-color: #ffffff;
+	}
+
+	.ass-label {
+		margin-left: 6px;
+		font-size: 12px;
+		line-height: 18px;
+	}
+</style>

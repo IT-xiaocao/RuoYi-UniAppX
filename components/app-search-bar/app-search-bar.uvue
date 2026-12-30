@@ -1,0 +1,203 @@
+<template>
+	<view class="asb-card" :style="cardStyle">
+		<view class="asb-row">
+			<view class="asb-input-wrap">
+				<uni-easyinput
+					v-model="keyword"
+					:placeholder="placeholder"
+					clearable
+					confirm-type="search"
+					:class="isDark ? 'asb-box-dark asb-input-dark' : 'asb-box-light asb-input-light'"
+					:input-class="isDark ? 'asb-input-dark' : 'asb-input-light'"
+					placeholder-class="app-form-placeholder"
+					@confirm="onSearch"
+					@clear="onClear"
+				></uni-easyinput>
+			</view>
+			<view class="asb-search-btn" @click="onSearch">
+				<text class="asb-search-btn-text">搜索</text>
+			</view>
+			<view v-if="hasFilterSlot" class="asb-filter-btn" :style="filterBtnStyle" @click="expanded = !expanded">
+				<text class="asb-filter-btn-text" :style="filterTextStyle">{{ expanded ? '收起' : '筛选' }}</text>
+			</view>
+		</view>
+		<view v-if="hasFilterSlot && expanded" class="asb-filter-area" :style="filterAreaStyle">
+			<slot></slot>
+			<view class="asb-filter-actions">
+				<view class="asb-action-btn" :style="resetBtnStyle" @click="onReset">
+					<text class="asb-action-text" :style="resetTextStyle">重置条件</text>
+				</view>
+				<view class="asb-action-btn asb-action-submit" @click="onSearch">
+					<text class="asb-action-submit-text">立即查询</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string
+		placeholder?: string
+	}>(), {
+		modelValue: '',
+		placeholder: '请输入关键字'
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: string]
+		search: []
+		reset: []
+	}>()
+
+	const slots = useSlots()
+	const hasFilterSlot = computed<boolean>(() => slots.default != null)
+	const expanded = ref(false)
+
+	const keyword = computed<string>({
+		get: () => props.modelValue,
+		set: (val: string) => emit('update:modelValue', val)
+	})
+
+	const cardStyle = computed(() => ({ 'background-color': isDark.value ? '#1e1e1e' : '#ffffff' }))
+	const filterAreaStyle = computed(() => ({ 'border-top-color': isDark.value ? '#2d2d2d' : '#eaeef1' }))
+	const filterBtnStyle = computed(() => ({ 'background-color': isDark.value ? '#2a2a2a' : '#f0f2f5' }))
+	const filterTextStyle = computed(() => ({ color: isDark.value ? '#c7cbd1' : '#606266' }))
+	const resetBtnStyle = computed(() => ({ 'background-color': isDark.value ? '#2a2a2a' : '#f2f3f5' }))
+	const resetTextStyle = computed(() => ({ color: isDark.value ? '#d1d5db' : '#606266' }))
+
+	const onSearch = () => {
+		emit('search')
+	}
+
+	const onClear = () => {
+		emit('update:modelValue', '')
+		emit('search')
+	}
+
+	const onReset = () => {
+		emit('update:modelValue', '')
+		emit('reset')
+	}
+</script>
+
+<style>
+	.asb-card {
+		margin: 12px 12px 4px 12px;
+		padding: 10px;
+		border-radius: 10px;
+	}
+
+	.asb-row {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.asb-input-wrap {
+		flex: 1;
+	}
+
+	.asb-search-btn {
+		height: 36px;
+		padding-left: 14px;
+		padding-right: 14px;
+		margin-left: 8px;
+		border-radius: 8px;
+		background-color: #3c96f3;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.asb-search-btn-text {
+		font-size: 14px;
+		line-height: 20px;
+		color: #ffffff;
+		transform: translateY(-1px);
+	}
+
+	.asb-filter-btn {
+		height: 36px;
+		padding-left: 10px;
+		padding-right: 10px;
+		margin-left: 6px;
+		border-radius: 8px;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.asb-filter-btn-text {
+		font-size: 13px;
+		line-height: 20px;
+		transform: translateY(-1px);
+	}
+
+	.asb-filter-area {
+		margin-top: 10px;
+		padding-top: 4px;
+		border-top-width: 1px;
+		border-top-style: solid;
+	}
+
+	.asb-filter-actions {
+		flex-direction: row;
+		margin-top: 10px;
+	}
+
+	.asb-action-btn {
+		flex: 1;
+		height: 36px;
+		border-radius: 8px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.asb-action-submit {
+		margin-left: 10px;
+		background-color: #3c96f3;
+	}
+
+	.asb-action-text {
+		font-size: 13px;
+		line-height: 20px;
+		transform: translateY(-1px);
+	}
+
+	.asb-action-submit-text {
+		font-size: 13px;
+		line-height: 20px;
+		color: #ffffff;
+		transform: translateY(-1px);
+	}
+
+	/* uni-easyinput 外部样式类（定义在 app-search-bar 自身作用域内，确保样式隔离 2.0 下命中嵌套根节点） */
+	.asb-box-light {
+		background-color: #ffffff !important;
+		border-color: #e5e7eb !important;
+		border-radius: 8px !important;
+	}
+
+	.asb-box-dark {
+		background-color: #262626 !important;
+		border-color: #3a3a3a !important;
+		border-radius: 8px !important;
+	}
+
+	.asb-input-light {
+		color: #303133 !important;
+		font-size: 14px;
+	}
+
+	.asb-input-dark {
+		color: #f3f4f6 !important;
+		font-size: 14px;
+	}
+
+	.app-form-placeholder {
+		color: #909399 !important;
+		font-size: 14px;
+	}
+</style>

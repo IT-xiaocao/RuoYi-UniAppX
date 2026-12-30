@@ -1,0 +1,345 @@
+<template>
+	<view class="ret-bar" :style="barStyle">
+		<scroll-view direction="horizontal" class="ret-scroll">
+			<view class="ret-scroll-inner">
+				<view class="ret-btn" :style="btnStyle(false)" @click="emitAction('undo')">
+					<text class="ret-tool-text" :style="textStyle(false)">撤销</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(false)" @click="emitAction('redo')">
+					<text class="ret-tool-text" :style="textStyle(false)">重做</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isActive('bold'))" @click="emitAction('bold')">
+					<text class="ret-b" :style="textStyle(isActive('bold'))">B</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isActive('italic'))" @click="emitAction('italic')">
+					<text class="ret-i" :style="textStyle(isActive('italic'))">I</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isActive('underline'))" @click="emitAction('underline')">
+					<text class="ret-u" :style="uTextStyle(isActive('underline'))">U</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isHeader)" @click="emitAction('header', 2)">
+					<text class="ret-b" :style="textStyle(isHeader)">H</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(!isHeader && props.status['header'] === undefined)" @click="emitAction('body')">
+					<text class="ret-tool-text" :style="textStyle(!isHeader && props.status['header'] === undefined)">正文</text>
+				</view>
+
+				<view class="ret-sep" :style="sepStyle"></view>
+
+				<view class="ret-btn" :style="btnStyle(isAlign('left'))" @click="emitAction('align', 'left')">
+					<view class="ret-align-icon">
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('left'))"></view>
+						<view class="ret-aline-short" :style="lineColorStyle(isAlign('left'))"></view>
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('left'))"></view>
+					</view>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isAlign('center'))" @click="emitAction('align', 'center')">
+					<view class="ret-align-icon ret-align-items-center">
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('center'))"></view>
+						<view class="ret-aline-short" :style="lineColorStyle(isAlign('center'))"></view>
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('center'))"></view>
+					</view>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isAlign('right'))" @click="emitAction('align', 'right')">
+					<view class="ret-align-icon ret-align-items-end">
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('right'))"></view>
+						<view class="ret-aline-short" :style="lineColorStyle(isAlign('right'))"></view>
+						<view class="ret-aline-full" :style="lineColorStyle(isAlign('right'))"></view>
+					</view>
+				</view>
+
+				<view class="ret-sep" :style="sepStyle"></view>
+
+				<view class="ret-btn" :style="btnStyle(isActive('list') && props.status['list'] === 'ordered')" @click="emitAction('list', 'ordered')">
+					<text class="ret-ol" :style="textStyle(isActive('list') && props.status['list'] === 'ordered')">1.</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(isActive('list') && props.status['list'] !== 'ordered')" @click="emitAction('list', 'bullet')">
+					<view class="ret-ul-icon">
+						<view class="ret-ul-row">
+							<view class="ret-ul-dot" :style="lineColorStyle(isActive('list') && props.status['list'] !== 'ordered')"></view>
+							<view class="ret-ul-line" :style="lineColorStyle(isActive('list') && props.status['list'] !== 'ordered')"></view>
+						</view>
+						<view class="ret-ul-row">
+							<view class="ret-ul-dot" :style="lineColorStyle(isActive('list') && props.status['list'] !== 'ordered')"></view>
+							<view class="ret-ul-line" :style="lineColorStyle(isActive('list') && props.status['list'] !== 'ordered')"></view>
+						</view>
+					</view>
+				</view>
+
+				<view class="ret-sep" :style="sepStyle"></view>
+
+				<view class="ret-colors" :style="colorsBoxStyle">
+					<view
+						v-for="c in colorOptions"
+						:key="c"
+						class="ret-color-dot"
+						:style="colorDotStyle(c)"
+						@click="emitAction('color', c)"
+					></view>
+				</view>
+
+				<view class="ret-sep" :style="sepStyle"></view>
+
+				<view class="ret-btn" :style="btnStyle(false)" @click="emitAction('insertImage')">
+					<text class="ret-tool-text" :style="{ color: '#3c96f3' }">{{ uploading ? '上传中' : '插图' }}</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(false)" @click="emitAction('divider')">
+					<text class="ret-tool-text" :style="textStyle(false)">分割线</text>
+				</view>
+				<view class="ret-btn" :style="btnStyle(false)" @click="emitAction('clearFormat')">
+					<text class="ret-tool-text" :style="textStyle(false)">清格式</text>
+				</view>
+			</view>
+		</scroll-view>
+
+		<view v-if="showFullscreen" class="ret-fs-btn" :style="fsBtnStyle" @click="emit('fullscreen')">
+			<text class="ret-fs-text">全屏</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	const props = withDefaults(defineProps<{
+		status?: Record<string, any>
+		showFullscreen?: boolean
+		uploading?: boolean
+	}>(), {
+		status: () => ({}),
+		showFullscreen: true,
+		uploading: false
+	})
+
+	const emit = defineEmits<{
+		action: [name: string, value?: any]
+		fullscreen: []
+	}>()
+
+	const colorOptions = ['#303133', '#e60000', '#3c96f3', '#52c41a', '#e6a23c']
+
+	const emitAction = (name: string, value?: any) => {
+		emit('action', name, value)
+	}
+
+	const isActive = (key: string): boolean => Boolean(props.status[key])
+
+	const isHeader = computed<boolean>(() => props.status['header'] !== undefined && props.status['header'] !== false && props.status['header'] !== null)
+
+	const isAlign = (align: string): boolean => {
+		const cur = props.status['align']
+		if (align === 'left') {
+			return cur === undefined || cur === null || cur === false || cur === '' || cur === 'left'
+		}
+		return cur === align
+	}
+
+	const barStyle = computed(() => ({
+		'background-color': isDark.value ? '#1e1e1e' : '#ffffff',
+		'border-bottom-color': isDark.value ? '#2f2f2f' : '#edf0f5'
+	}))
+
+	const btnStyle = (active: boolean) => ({
+		'background-color': active ? (isDark.value ? '#1d3552' : '#e3f0ff') : (isDark.value ? '#262626' : '#f5f7fa')
+	})
+
+	const textStyle = (active: boolean) => ({
+		color: active ? '#3c96f3' : (isDark.value ? '#d5dbe5' : '#4a5568')
+	})
+
+	const uTextStyle = (active: boolean) => {
+		const c = active ? '#3c96f3' : (isDark.value ? '#d5dbe5' : '#4a5568')
+		return { color: c, 'border-bottom-color': c }
+	}
+
+	const lineColorStyle = (active: boolean) => ({
+		'background-color': active ? '#3c96f3' : (isDark.value ? '#a0aab8' : '#4a5568')
+	})
+
+	const sepStyle = computed(() => ({
+		'background-color': isDark.value ? '#3a3a3a' : '#e5e7eb'
+	}))
+
+	const colorsBoxStyle = computed(() => ({
+		'background-color': isDark.value ? '#262626' : '#f5f7fa'
+	}))
+
+	const colorDotStyle = (c: string) => ({
+		'background-color': c,
+		'border-color': isDark.value ? '#1e1e1e' : '#ffffff'
+	})
+
+	const fsBtnStyle = computed(() => ({
+		'border-left-color': isDark.value ? '#2f2f2f' : '#edf0f5',
+		'background-color': isDark.value ? '#1e1e1e' : '#ffffff'
+	}))
+</script>
+
+<style>
+	.ret-bar {
+		height: 46px;
+		flex-direction: row;
+		align-items: center;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		flex-shrink: 0;
+	}
+
+	.ret-scroll {
+		flex: 1;
+		height: 46px;
+	}
+
+	.ret-scroll-inner {
+		height: 46px;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 6px;
+		padding-right: 6px;
+	}
+
+	.ret-btn {
+		height: 32px;
+		min-width: 32px;
+		padding-left: 7px;
+		padding-right: 7px;
+		margin-right: 4px;
+		border-radius: 6px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.ret-sep {
+		width: 1px;
+		height: 20px;
+		margin-left: 3px;
+		margin-right: 7px;
+		flex-shrink: 0;
+	}
+
+	.ret-b {
+		font-size: 15px;
+		line-height: 20px;
+		font-weight: bold;
+	}
+
+	.ret-i {
+		font-size: 15px;
+		line-height: 20px;
+		font-style: italic;
+		font-weight: bold;
+	}
+
+	.ret-u {
+		font-size: 14px;
+		line-height: 18px;
+		font-weight: bold;
+		border-bottom-width: 2px;
+		border-bottom-style: solid;
+	}
+
+	.ret-ol {
+		font-size: 12px;
+		line-height: 18px;
+		font-weight: bold;
+	}
+
+	.ret-tool-text {
+		font-size: 12px;
+		line-height: 18px;
+	}
+
+	.ret-align-icon {
+		width: 13px;
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.ret-align-items-center {
+		align-items: center;
+	}
+
+	.ret-align-items-end {
+		align-items: flex-end;
+	}
+
+	.ret-aline-full {
+		width: 13px;
+		height: 2px;
+		border-radius: 1px;
+		margin-top: 1px;
+		margin-bottom: 1px;
+	}
+
+	.ret-aline-short {
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
+		margin-top: 1px;
+		margin-bottom: 1px;
+	}
+
+	.ret-ul-icon {
+		flex-direction: column;
+	}
+
+	.ret-ul-row {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 1.5px;
+		margin-bottom: 1.5px;
+	}
+
+	.ret-ul-dot {
+		width: 3px;
+		height: 3px;
+		border-radius: 2px;
+		margin-right: 3px;
+	}
+
+	.ret-ul-line {
+		width: 9px;
+		height: 2px;
+		border-radius: 1px;
+	}
+
+	.ret-colors {
+		height: 32px;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 6px;
+		padding-right: 6px;
+		border-radius: 6px;
+		flex-shrink: 0;
+	}
+
+	.ret-color-dot {
+		width: 15px;
+		height: 15px;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		margin-left: 3px;
+		margin-right: 3px;
+	}
+
+	.ret-fs-btn {
+		height: 46px;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-left-width: 1px;
+		border-left-style: solid;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.ret-fs-text {
+		font-size: 12px;
+		line-height: 18px;
+		color: #3c96f3;
+		font-weight: bold;
+	}
+</style>

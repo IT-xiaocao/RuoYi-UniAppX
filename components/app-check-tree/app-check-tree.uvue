@@ -1,0 +1,235 @@
+<template>
+	<view class="act-tree">
+		<view v-if="showToolbar" class="act-toolbar" :style="dividerStyle">
+			<text class="act-count" :style="mutedStyle">已选 {{ modelValue.length }} 项</text>
+			<view class="act-toolbar-btns">
+				<view class="act-tool" @click="selectAll"><text class="act-tool-text">全选</text></view>
+				<view class="act-tool" @click="clearAll"><text class="act-tool-text">清空</text></view>
+			</view>
+		</view>
+		<view v-if="modelValue.length === 0 && visibleRows.length === 0" class="act-empty">
+			<text class="act-count" :style="mutedStyle">暂无可选项</text>
+		</view>
+		<view
+			v-for="row in visibleRows"
+			:key="String(row._key)"
+			class="act-row"
+			:style="{ 'padding-left': `${row._level * 16 + 4}px` }"
+			@click="toggleNode(row)"
+		>
+			<view class="act-expand" @click.stop="toggleExpand(row._key)">
+				<text v-if="row._hasChildren" class="act-expand-text" :style="mutedStyle">{{ row._expanded ? '－' : '＋' }}</text>
+			</view>
+			<view class="act-box" :style="boxStyle(row._key)">
+				<app-check-icon v-if="isChecked(row._key)" color="#ffffff" :size="12"></app-check-icon>
+			</view>
+			<text class="act-label" :style="labelStyle">{{ row.label }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	type FlatNode = {
+		_key: string
+		_level: number
+		_hasChildren: boolean
+		_expanded: boolean
+		id: string | number
+		label: string
+	}
+
+	const props = withDefaults(defineProps<{
+		modelValue?: Array<string | number>
+		treeData?: any[]
+		idKey?: string
+		labelKey?: string
+		childrenKey?: string
+		showToolbar?: boolean
+	}>(), {
+		modelValue: () => [],
+		treeData: () => [],
+		idKey: 'id',
+		labelKey: 'label',
+		childrenKey: 'children',
+		showToolbar: true
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: Array<string | number>]
+	}>()
+
+	// 默认全部展开；记录被手动收起的节点 key
+	const collapsedKeys = ref<string[]>([])
+
+	const isCollapsed = (key: string): boolean => collapsedKeys.value.indexOf(key) !== -1
+
+	const visibleRows = computed<FlatNode[]>(() => {
+		const result: FlatNode[] = []
+		const walk = (nodes: any[], level: number) => {
+			if (!Array.isArray(nodes)) {
+				return
+			}
+			nodes.forEach((node) => {
+				const children = Array.isArray(node[props.childrenKey]) ? node[props.childrenKey] : []
+				const key = String(node[props.idKey])
+				const expanded = !isCollapsed(key)
+				result.push({
+					_key: key,
+					_level: level,
+					_hasChildren: children.length > 0,
+					_expanded: expanded,
+					id: node[props.idKey],
+					label: String(node[props.labelKey] != null ? node[props.labelKey] : '')
+				})
+				if (children.length > 0 && expanded) {
+					walk(children, level + 1)
+				}
+			})
+		}
+		walk(props.treeData, 0)
+		return result
+	})
+
+	const dividerStyle = computed(() => ({ 'border-bottom-color': isDark.value ? '#2d2d2d' : '#eaeef1' }))
+	const mutedStyle = computed(() => ({ color: isDark.value ? '#8e95a3' : '#909399' }))
+	const labelStyle = computed(() => ({ color: isDark.value ? '#e5e7eb' : '#303133' }))
+
+	const boxStyle = (key: string) => {
+		const active = isChecked(key)
+		return {
+			'background-color': active ? '#3c96f3' : 'transparent',
+			'border-color': active ? '#3c96f3' : '#c0c4cc'
+		}
+	}
+
+	const isChecked = (key: string): boolean => {
+		return props.modelValue.some((id) => String(id) === key)
+	}
+
+	const toggleExpand = (key: string) => {
+		const idx = collapsedKeys.value.indexOf(key)
+		if (idx === -1) {
+			collapsedKeys.value = collapsedKeys.value.concat([key])
+		} else {
+			const next = collapsedKeys.value.slice()
+			next.splice(idx, 1)
+			collapsedKeys.value = next
+		}
+	}
+
+	const toggleNode = (row: FlatNode) => {
+		if (isChecked(row._key)) {
+			emit('update:modelValue', props.modelValue.filter((id) => String(id) !== row._key))
+		} else {
+			emit('update:modelValue', props.modelValue.concat([row.id]))
+		}
+	}
+
+	const collectAllIds = (nodes: any[], out: Array<string | number>) => {
+		if (!Array.isArray(nodes)) {
+			return
+		}
+		nodes.forEach((node) => {
+			out.push(node[props.idKey])
+			collectAllIds(node[props.childrenKey], out)
+		})
+	}
+
+	const selectAll = () => {
+		const all: Array<string | number> = []
+		collectAllIds(props.treeData, all)
+		emit('update:modelValue', all)
+	}
+
+	const clearAll = () => {
+		emit('update:modelValue', [])
+	}
+</script>
+
+<style>
+	.act-tree {
+		flex-direction: column;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #e5e7eb;
+		padding: 8px 6px;
+	}
+
+	.act-toolbar {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-bottom: 6px;
+		margin-bottom: 4px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+	}
+
+	.act-count {
+		font-size: 12px;
+		line-height: 20px;
+	}
+
+	.act-toolbar-btns {
+		flex-direction: row;
+	}
+
+	.act-tool {
+		margin-left: 12px;
+		padding-left: 4px;
+		padding-right: 4px;
+	}
+
+	.act-tool-text {
+		font-size: 12px;
+		line-height: 20px;
+		color: #3c96f3;
+	}
+
+	.act-empty {
+		padding-top: 10px;
+		padding-bottom: 10px;
+		align-items: center;
+	}
+
+	.act-row {
+		min-height: 34px;
+		flex-direction: row;
+		align-items: center;
+		padding-right: 4px;
+	}
+
+	.act-expand {
+		width: 24px;
+		height: 28px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.act-expand-text {
+		font-size: 14px;
+		line-height: 20px;
+	}
+
+	.act-box {
+		width: 18px;
+		height: 18px;
+		border-radius: 4px;
+		border-width: 1px;
+		border-style: solid;
+		align-items: center;
+		justify-content: center;
+		margin-right: 8px;
+		flex-shrink: 0;
+	}
+
+
+	.act-label {
+		flex: 1;
+		font-size: 13px;
+		line-height: 20px;
+	}
+</style>

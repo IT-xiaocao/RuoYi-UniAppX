@@ -1,0 +1,154 @@
+<template>
+	<view class="ats-wrap">
+		<view v-if="items.length === 0" class="ats-empty">
+			<text class="ats-empty-text" :style="emptyStyle">{{ emptyText }}</text>
+		</view>
+		<view
+			v-for="item in items"
+			:key="String(item.value)"
+			class="ats-chip"
+			:style="chipStyle(item.value)"
+			@click="onTap(item)"
+		>
+			<app-check-icon v-if="isSelected(item.value)" color="#ffffff" :size="12"></app-check-icon>
+			<text class="ats-chip-text" :style="chipTextStyle(item.value)">{{ item.text }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { isDark } from '@/store/modules/theme'
+
+	type TagItem = {
+		text: string
+		value: string | number
+	}
+
+	const props = withDefaults(defineProps<{
+		modelValue?: string | number | Array<string | number>
+		options?: any[]
+		multiple?: boolean
+		disabled?: boolean
+		emptyText?: string
+	}>(), {
+		modelValue: '',
+		options: () => [],
+		multiple: false,
+		disabled: false,
+		emptyText: '暂无可选项'
+	})
+
+	const emit = defineEmits<{
+		'update:modelValue': [value: any]
+		change: [value: any]
+	}>()
+
+	// 同时兼容 { text, value } 与 { label, value }，杜绝外部字段名不一致导致空白标签
+	const items = computed<TagItem[]>(() => {
+		if (!Array.isArray(props.options)) {
+			return []
+		}
+		return props.options.map((o) => ({
+			text: String(o != null ? (o.text != null ? o.text : (o.label != null ? o.label : '')) : ''),
+			value: (o != null ? o.value : '') as string | number
+		}))
+	})
+
+	const emptyStyle = computed(() => ({ color: isDark.value ? '#8e95a3' : '#909399' }))
+
+	const isSelected = (value: string | number): boolean => {
+		const key = String(value)
+		if (props.multiple) {
+			const arr = Array.isArray(props.modelValue) ? props.modelValue : []
+			return arr.some((v) => String(v) === key)
+		}
+		return String(props.modelValue) === key
+	}
+
+	const chipStyle = (value: string | number) => {
+		const active = isSelected(value)
+		if (props.disabled) {
+			return {
+				'background-color': active ? '#8abef5' : (isDark.value ? '#222222' : '#f5f5f5'),
+				'border-color': isDark.value ? '#333333' : '#e5e7eb'
+			}
+		}
+		if (active) {
+			return { 'background-color': '#3c96f3', 'border-color': '#3c96f3' }
+		}
+		return {
+			'background-color': isDark.value ? '#2a2a2a' : '#f6f8fa',
+			'border-color': isDark.value ? '#3d3d3d' : '#e1e5eb'
+		}
+	}
+
+	const chipTextStyle = (value: string | number) => {
+		const active = isSelected(value)
+		const marginLeft = active ? '4px' : '0px'
+		if (props.disabled) {
+			return { color: active ? '#ffffff' : '#909399', 'margin-left': marginLeft }
+		}
+		if (active) {
+			return { color: '#ffffff', 'margin-left': marginLeft }
+		}
+		return { color: isDark.value ? '#d1d5db' : '#606266', 'margin-left': marginLeft }
+	}
+
+	const onTap = (item: TagItem) => {
+		if (props.disabled) {
+			return
+		}
+		let nextValue: any = item.value
+		if (props.multiple) {
+			const current = Array.isArray(props.modelValue) ? props.modelValue : []
+			const exists = current.some((v) => String(v) === String(item.value))
+			if (exists) {
+				nextValue = current.filter((v) => String(v) !== String(item.value))
+			} else {
+				nextValue = current.concat([item.value])
+			}
+		}
+		emit('update:modelValue', nextValue)
+		emit('change', nextValue)
+	}
+</script>
+
+<style>
+	.ats-wrap {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+
+	.ats-empty {
+		height: 30px;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ats-empty-text {
+		font-size: 13px;
+		line-height: 20px;
+	}
+
+	.ats-chip {
+		min-height: 30px;
+		padding-left: 12px;
+		padding-right: 12px;
+		padding-top: 4px;
+		padding-bottom: 4px;
+		margin-right: 8px;
+		margin-bottom: 6px;
+		border-radius: 16px;
+		border-width: 1px;
+		border-style: solid;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.ats-chip-text {
+		font-size: 13px;
+		line-height: 18px;
+	}
+</style>
