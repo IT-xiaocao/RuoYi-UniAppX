@@ -1,7 +1,7 @@
 <p align="center">
 	<img alt="logo" src="./static/logo200.png" width="100" height="100">
 </p>
-<h1 align="center" style="margin: 24px 0 16px; font-weight: bold;">RuoYi UniAppX v1.2.0</h1>
+<h1 align="center" style="margin: 24px 0 16px; font-weight: bold;">RuoYi UniAppX v1.3.0</h1>
 <h4 align="center">基于 uni-app x 蒸汽模式与 uni-ui x 的若依移动端框架</h4>
 <p align="center">
 	<a href="https://doc.dcloud.net.cn/uni-app-x/"><img src="https://img.shields.io/badge/uni--app%20x-vapor%20蒸汽模式-brightgreen.svg" alt="uni-app x"></a>
@@ -38,7 +38,7 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 
 ## 环境要求与各端说明
 
-- **HBuilderX**：5.25+（最低支持蒸汽模式主题能力），已在 **5.39.2026120809** 实测通过 Android 蒸汽模式、Web、微信小程序三端构建。
+- **开发工具**：推荐 **HBuilderV**（DCloud 新版开发工具，本机内置 uni-app x SDK `5.39.2026120809` 已实测三端构建通过），亦兼容 **HBuilderX 5.25+**（最低支持蒸汽模式主题能力，已在 5.39 实测）。
 - **渲染模式**：
   - App（Android / iOS / HarmonyOS）：蒸汽模式（`vapor: true`，字节码目标）。
   - Web：HBuilderX 5.39 默认使用 uni-app x VDOM（项目根目录无 `.vapor` 标记文件时），业务代码完全兼容。
@@ -54,7 +54,17 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 | 登录 | `pages/login/index` | 账号密码、图形验证码、协议网页、登录后拉取用户信息 |
 | 注册 | `pages/register/index` | 账号/密码一致性/验证码校验（开关默认关闭，同原版） |
 | 首页 | `pages/index/index` | Logo、欢迎语、登录用户问候与进入工作台 |
-| 工作台 | `pages/work/index` | 等比轮播图（左右完整显示）、“系统管理”九宫格 |
+| 工作台 | `pages/work/index` | 等比轮播图（左右完整显示）、“系统管理”九宫格（已全部对接 RuoYi-Vue 接口） |
+| 用户管理 | `pages/work/user/index` | 账号/手机号/状态筛选，分页增删改查、启停开关、重置密码、部门/角色/岗位分配 |
+| 角色管理 | `pages/work/role/index` | 角色/权限字符筛选，CRUD、启停、菜单权限树勾选、数据范围与自定义部门配置 |
+| 菜单管理 | `pages/work/menu/index` | 分组卡片 + 树形折线连线树展示（`app-tree-list`）、点击标题或箭头展开/收起、一键展开/收起、目录/菜单/按钮图标与标签区分、隐藏标记、搜索自动展开、新增下级 |
+| 部门管理 | `pages/work/dept/index` | 组织架构树形连线展示（`app-tree-list`）、紧凑负责人/电话摘要行、一键展开/收起、搜索自动展开、排除自身及子级的上级部门选择 |
+| 岗位管理 | `pages/work/post/index` | 岗位名称/编码/状态筛选、分页增删改查、启停开关 |
+| 字典管理 | `pages/work/dict/index` | 字典类型 CRUD、刷新缓存，点击“字典数据”进入对应类型数据管理 |
+| 字典数据 | `pages/work/dict/data` | 按字典类型查看与切换，标签/键值/样式/默认值/状态 CRUD，自动清理字典缓存 |
+| 参数设置 | `pages/work/config/index` | 参数名称/键名/内置类型筛选、CRUD、刷新参数缓存 |
+| 通知公告 | `pages/work/notice/index` | 通知/公告分类与状态筛选、CRUD、公告详情弹层查看 |
+| 日志管理 | `pages/work/log/index` | 操作日志 / 登录日志双 Tab：详情查看、单条删除、清空日志、登录账号解锁 |
 | 我的 | `pages/mine/index` | 蓝色头部、用户信息、4 个快捷入口与功能菜单 |
 | 修改头像 | `pages/mine/avatar/index` | 选图、拖动/双指/滑块缩放、九宫格裁剪框、上传头像 |
 | 个人信息 | `pages/mine/info/index` | 昵称、手机、邮箱、岗位、角色、创建时间展示 |
@@ -66,7 +76,31 @@ RuoYi UniAppX 是 [RuoYi-App](https://gitee.com/y_project/RuoYi-App) 基于 **un
 | 浏览网页 | `pages/common/webview/index` | `web-view` 加载网页与动态标题 |
 | 浏览文本 | `pages/common/textview/index` | 标题与正文卡片展示 |
 
-接口层（登录/用户/字典全套）、`checkPermi`/`checkRole` 权限判断均已同步迁移到 `api/`、`utils/`、`plugins/`。
+接口层（登录/用户/角色/菜单/部门/岗位/字典/参数/公告/日志全套 RuoYi-Vue 接口）、`checkPermi`/`checkRole` 与 `auth.hasPermi` 按钮级权限判断均已迁移至 `api/`、`utils/`、`plugins/`（按钮与入口均按后端下发的 `permissions` 自动显隐）。
+
+### 系统管理复用组件与工具（easycom 自动引入）
+
+高频界面结构已抽成公共组件（位于 `components/`，内部直接读取 `isDark` 适配亮暗主题，不依赖跨组件 CSS 变量继承）：
+
+| 组件 | 作用 |
+| --- | --- |
+| `app-form` | 表单容器（内置 `uni-forms` 校验布局与 `validate`/`setRules`/`clearValidate` 方法转发） |
+| `app-field` | 表单项组件（封装 `uni-forms-item` + `uni-easyinput` 及暗亮主题标签/文字/白底或深底盒子样式；支持默认插槽嵌入 `app-picker`/`app-tree-select`；一行 `<app-field v-model="..." label="..." required />` 即可完成） |
+| `app-search-bar` | 关键字搜索 + 可展开高级筛选插槽 + 搜索/重置按钮（内部已处理搜索框暗亮样式） |
+| `app-picker` | 基于原生 `<picker>` 的平铺枚举下拉框（白底描边与输入框一致，支持 `v-model`，保留值原始类型） |
+| `app-tree-select` | 树形层级下拉选择（底部弹层 + 连续 `├`/`└` 树形折线与祖先竖线展示层级，置顶独立“顶级”项，搜索时自动收起缩进平铺并支持关键字过滤，选中蓝色圆点/文字高亮 + 矢量勾，下拉拖拽关闭，`z-index` 高于表单弹层可嵌套弹出） |
+| `app-tag-select` | 标签式单选/多选组件（`multiple` 切换；自动兼容 `text`/`label` 字段，选中实心蓝底白字带矢量小勾） |
+| `app-check-icon` | 纯 CSS 边框绘制的矢量对勾图标（替代文本 `√` 根号字形，支持 `color` / `size` 自定义） |
+| `app-dict-tag` | 字典/状态标签，支持本地 `options` 或 `dictType`（内置全局字典缓存与 Promise 去重）自动着色 |
+| `app-status-switch` | 受控启停开关（支持二次确认，接口成功后才变更状态，避免与服务器状态不一致） |
+| `app-paging-list` | 列表滚动容器：下拉刷新、触底加载更多（附手动点击兜底）、首屏加载态、空态重试、到底提示 |
+| `app-form-sheet` | 半屏可拖拽弹窗（参考官方 `draggable-half-modal`：常驻面板从屏幕外减速上滑 + 遮罩淡入，关闭滑出 + 淡出后隐藏；滚动区按面板剩余高度精确像素赋值防止长内容撑高顶出底部按钮栏；按住把手/标题下拉或内部列表滚到顶后继续下拉可跟手关闭；支持系统返回键优先关弹窗，`footer-mode` 可切只读模式） |
+| `app-check-tree` | 树形多选勾选（带缩进层级、展开收起、已选计数、全选/清空），用于菜单权限与自定义数据权限 |
+| `app-tree-list` | 树形列表展示（按顶级节点分组面板 + 连续贯通 `├`/`└` 折线与祖先竖线 + 纯 CSS 三角箭头旋转与内置小图标，`v-model:expandedKeys` 控制展开，支持 `icon`/`badge`/`right`/`detail`/`actions` 作用域插槽，用于菜单管理与部门管理） |
+| `app-rich-editor` | 富文本编辑器（基于 uni-app x 内置 `<editor>`，`v-model` 双向绑定 HTML；内置工具栏：撤销重做、粗斜体下划线、标题/正文、对齐、列表、预设颜色、插图上传、分割线、清除格式；支持内嵌与 `show-inline-editor=false` 纯全屏模式（配 `openFullscreen()` 打开）两种用法，全屏带字数统计、返回键优先关闭全屏、亮暗主题适配；`getHtml()` 供提交前同步最新 HTML） |
+| `rich-editor-toolbar` | 富文本编辑工具栏（纯 UI 展示组件，可独立复用：接收 `status` 选区格式状态高亮按钮，通过 `@action(name, value)` 派发格式指令、`@fullscreen` 派发全屏指令） |
+
+配套纯逻辑封装在 `utils/crud.ts`（`useCrudPage` 分页状态机，含原地无闪烁刷新 `reloadCurrent`）、`utils/tree.ts`（树构建/拍平/`treeToLevelOptions` 层级选项）、`utils/dict.ts`（字典缓存与通用常量）和 `utils/dragSheet.ts`（底部弹层下拉拖拽手势与上滑入场动画）。
 
 ## uni-ui-x 与旧版差异速览
 
@@ -109,8 +143,8 @@ RuoYi-UniAppX/
 ├── store/                  # 响应式状态（modules/user.ts、modules/theme.ts）
 ├── plugins/                # tab.ts、modal.ts、auth.ts（替代 $tab/$modal/$auth）
 ├── utils/                  # request、upload、auth、session、storage、validate、permission 等
-├── components/             # app-icon、uni-section（easycom 自动引入）
-├── pages/                  # 14 个业务页面（目录 + index.uvue）
+├── components/             # app-icon、uni-section 与 7 个系统管理公共组件（easycom 自动引入）
+├── pages/                  # 原 14 个页面 + pages/work 下 10 个系统管理页面
 ├── static/                 # Logo、banner、tabBar 图标、iconfont.ttf
 └── uni_modules/            # 预装的 uni-ui x 组件（保持原样，未改源码）
 ```
@@ -130,18 +164,18 @@ RuoYi-UniAppX/
      }
      ```
    - Android 联调 `http://` 明文地址建议使用 debug 基座（Android 9+ release 包默认禁明文 HTTP）；微信小程序需在 `manifest.json` 填写 AppID 并配置合法域名。
-2. **导入运行**：在 HBuilderX 中导入 `RuoYi-UniAppX` 目录：
-   - `运行 -> 运行到手机或模拟器 -> 运行到 Android App 基座`（体验蒸汽模式与三档原生主题切换）
-   - `运行 -> 运行到浏览器 -> Chrome`
-   - `运行 -> 运行到小程序模拟器 -> 微信开发者工具`（需先在微信开发者工具中开启服务端口）
-3. **发行**：使用 HBuilderX `发行` 菜单打包；模块摇树已自动包含 `uni-theme`、`uni-canvas-dom2`、`uni-media`、`uni-fileSystemManager`、`uni-web-view` 等依赖模块。
+2. **导入运行**：在 **HBuilderV**（或 HBuilderX）中导入 `RuoYi-UniAppX` 目录，通过顶部 `运行` 菜单（或运行按钮）选择目标端：
+   - `运行到手机或模拟器 -> 运行到 Android App 基座`（体验蒸汽模式、三档原生主题与系统管理模块）
+   - `运行到浏览器 -> Chrome`（H5 联调注意跨域，见上方代理配置说明）
+   - `运行到小程序模拟器 -> 微信开发者工具`（需先在微信开发者工具中开启服务端口）
+3. **发行**：使用开发工具的 `发行` 菜单打包；模块摇树已自动包含 `uni-theme`、`uni-canvas-dom2`、`uni-media`、`uni-fileSystemManager`、`uni-web-view` 等依赖模块。
 
 ## 关键实现说明
 
 - **网络与 401**：`uni.request` / `uni.uploadFile` 通过回调封装为 Promise；修复了旧版非 200 分支 `reject` 后仍继续 `resolve`、401 登出再次触发 401 死循环的问题（401 统一由 `utils/session.ts` 清 token、去重弹窗并跳登录）。
 - **路由与状态**：`permission.ts` 拦截 5 种路由 API 并在入口/tabBar 页 `onLoad` 中兜底检查；`userState` 为全局响应式单例，头像、昵称修改后自动同步。
 - **头像裁剪**：因 App 端不支持 `uni.canvasToTempFilePath`，采用跨端 `uni.createCanvasContextAsync` + W3C 2D `drawImage` 精确裁剪输出 400×400 JPEG，App 端写临时文件上传、Web 端转 `Blob` 上传；同时修复了旧版非正方形图片比例失真的问题。
-- **原版占位行为**：工作台宫格“模块建设中~”、在线客服等占位入口与旧版保持一致，接口层已备好可直接扩展。
+- **系统管理对接细节**：严格对照 RuoYi-Vue 后端实现——`updateRole` 与 `updateUser` 后端会“先删后插”关联关系，因此编辑弹层必定先拉取详情回填完整 `menuIds`/`roleIds`/`postIds` 再提交，杜绝改名称导致权限被清空；内置超管账号（`userId=1`）与超管角色（`roleId=1`）隐藏删除/停用入口，禁止删除当前登录账号自身；角色保存后同步 `PUT /system/role/dataScope` 保证自定义数据权限一致。
 
 ## 参与贡献
 
