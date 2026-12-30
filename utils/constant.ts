@@ -20,7 +20,17 @@ export const PAGE_PATHS = {
 	HELP: '/pages/mine/help/index',
 	ABOUT: '/pages/mine/about/index',
 	WEBVIEW: '/pages/common/webview/index',
-	TEXTVIEW: '/pages/common/textview/index'
+	TEXTVIEW: '/pages/common/textview/index',
+	USER_MANAGE: '/pages/work/user/index',
+	ROLE_MANAGE: '/pages/work/role/index',
+	MENU_MANAGE: '/pages/work/menu/index',
+	DEPT_MANAGE: '/pages/work/dept/index',
+	POST_MANAGE: '/pages/work/post/index',
+	DICT_MANAGE: '/pages/work/dict/index',
+	DICT_DATA: '/pages/work/dict/data',
+	CONFIG_MANAGE: '/pages/work/config/index',
+	NOTICE_MANAGE: '/pages/work/notice/index',
+	LOG_MANAGE: '/pages/work/log/index'
 }
 
 export default constant

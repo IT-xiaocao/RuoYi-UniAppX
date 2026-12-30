@@ -159,4 +159,25 @@ export function uploadDataUrl(url: string, name: string, dataUrl: string, header
 	})
 }
 
+/**
+ * 富文本正文插图通用上传：上传到若依 /common/upload 接口并返回可写入 HTML 的可访问图片 URL
+ */
+export function uploadEditorImage(filePath: string): Promise<string> {
+	return upload({ url: '/common/upload', filePath, name: 'file', timeout: 30000 }).then((res) => {
+		const fileName = res.fileName ? String(res.fileName) : ''
+		const rawUrl = fileName !== '' ? fileName : (res.url ? String(res.url) : '')
+		if (rawUrl === '') {
+			throw new Error('上传成功但未返回图片地址')
+		}
+		if (rawUrl.indexOf('http://') === 0 || rawUrl.indexOf('https://') === 0) {
+			// 后端返回完整绝对地址时优先使用返回的 url（若 fileName 为相对路径则优先走同一 baseUrl 拼接保证可达）
+			const urlField = res.url ? String(res.url) : rawUrl
+			return urlField.indexOf('http') === 0 ? urlField : `${config.baseUrl}${urlField}`
+		}
+		// 相对路径（如 /profile/upload/...）：沿用与业务接口相同的 baseUrl（含 /prod-api 前缀或 H5 代理前缀），与 PC 端若依一致
+		const base = config.baseUrl.replace(/\/+$/, '')
+		return `${base}${rawUrl.startsWith('/') ? rawUrl : '/' + rawUrl}`
+	})
+}
+
 export default upload
