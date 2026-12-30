@@ -95,7 +95,7 @@ export function applyChromeTheme(resolved: ResolvedTheme) {
 		document.documentElement.style.backgroundColor = bgColor
 		document.body.style.backgroundColor = bgColor
 
-		// 同步开关关闭态轨道色，避免内置 switch 的暗色媒体查询在“手动与宿主主题不一致”时串色（选中态蓝色由 color 属性控制）
+		// 同步开关/单选/复选关闭态样式，避免 H5 内置控件只按 @media (prefers-color-scheme: dark) 变色，在“系统暗色 + 手动亮色”（或反之）时串色
 		const styleId = 'ruoyi-switch-track-theme'
 		let styleEl = document.getElementById(styleId) as HTMLStyleElement | null
 		if (styleEl === null) {
@@ -105,9 +105,16 @@ export function applyChromeTheme(resolved: ResolvedTheme) {
 		}
 		const trackColor = dark ? '#3b3b3f' : '#dfdfdf'
 		const thumbBg = dark ? '#3b3b3f' : '#fdfdfd'
+		const radioBg = dark ? '#2c2c2c' : '#ffffff'
+		const radioBorder = dark ? '#656565' : '#d1d1d1'
+		const optionTextColor = dark ? '#e5e7eb' : '#303133'
 		styleEl.textContent =
 			'uni-switch.theme-switch .uni-switch-input:not(.uni-switch-input-checked){background-color:' + trackColor + '!important;border-color:' + trackColor + '!important;}' +
-			'uni-switch.theme-switch .uni-switch-input:not(.uni-switch-input-checked):before{background-color:' + thumbBg + '!important;}'
+			'uni-switch.theme-switch .uni-switch-input:not(.uni-switch-input-checked):before{background-color:' + thumbBg + '!important;}' +
+			'uni-radio .uni-radio-input:not(.uni-radio-input-checked),uni-checkbox .uni-checkbox-input:not(.uni-checkbox-input-checked){background-color:' + radioBg + '!important;border-color:' + radioBorder + '!important;}' +
+			'uni-radio .uni-radio-input.uni-radio-input-checked,uni-checkbox .uni-checkbox-input.uni-checkbox-input-checked{background-color:#007aff!important;border-color:#007aff!important;}' +
+			'.uni-data-checkbox__text{color:' + optionTextColor + '!important;}' +
+			'.uni-data-checkbox__text.uni-data-checkbox__text--disabled{color:#a8abb2!important;}'
 	}
 	// #endif
 }
